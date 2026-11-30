@@ -22,7 +22,7 @@ const corsHeaders = {
 const defaultSiteUrl = Deno.env.get('SITE_URL') || 'http://localhost:5173'
 
 /** Standard trial for any base-plan checkout (Core or Premium). */
-const STANDARD_TRIAL_DAYS = 14
+const STANDARD_TRIAL_DAYS = 7
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -211,6 +211,8 @@ serve(async (req) => {
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       payment_method_types: ['card'],
+      // Card is mandatory even for the free trial: billing starts automatically when it ends.
+      payment_method_collection: 'always',
       line_items: lineItems,
       mode: 'subscription',
       allow_promotion_codes: true,

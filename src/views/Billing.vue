@@ -236,7 +236,7 @@ const handleManageBilling = async () => {
             </span>
           </div>
           <p class="text-sm text-neutral-body mb-4">
-            Choose Core or Premium to start using Job-Hopper. Both begin with a 14-day free
+            Choose Core or Premium to start using Job-Hopper. Both begin with a 7-day free
             trial — add a card now and you're not charged until the trial ends.
           </p>
           <div class="flex flex-col sm:flex-row gap-3">

@@ -76,7 +76,7 @@ const openToRemote = ref(false)
 const resumeFile = ref<File | null>(null)
 
 // Step 5: Plan Selection (base-plan product ids from DB). No Free tier — every user
-// picks Core or Premium and goes through checkout (14-day card trial).
+// picks Core or Premium and goes through checkout (7-day card trial).
 const basePlanProducts = ref<Product[]>([])
 const selectedBasePlanId = ref<string | null>(null)
 const billingCycle = ref<BillingCycle>('monthly')
@@ -571,7 +571,7 @@ const handleProceedToCheckout = async () => {
           <div class="text-center">
             <h2 class="text-2xl font-heading font-bold text-brand-charcoal">Choose your plan</h2>
             <p class="mt-1 text-sm text-neutral-body">
-              Core and Premium both start with a 14-day free trial. Add a card now — you're not
+              Core and Premium both start with a 7-day free trial. Add a card now — you're not
               charged until the trial ends, and you can cancel anytime before then.
             </p>
           </div>
