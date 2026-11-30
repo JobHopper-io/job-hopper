@@ -1,0 +1,164 @@
+-- Checks for 20261130120000_hide_closed_jobs.sql. Rolled back (the 20261125 migration
+-- is only needed where job_vacancy_checks doesn't exist yet):
+--
+--   PGPASSWORD=postgres psql -h 127.0.0.1 -p 54432 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+--     -c 'begin' -f supabase/migrations/20261125120000_reverse_recruiting_shortlists.sql \
+--     -f supabase/migrations/20261130120000_hide_closed_jobs.sql \
+--     -f supabase/tests/hide_closed_jobs.test.sql -c 'rollback'
+
+-- u1 has a trial (live access), u2 has nothing. handle_new_user creates the profiles.
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-4000-8000-0000000009a1', 'u1@closedjobs.test', now()),
+  ('00000000-0000-4000-8000-0000000009a2', 'u2@closedjobs.test', now());
+create temp table u as
+select n, p.id from (values (1), (2)) v(n) join public.profiles p on p.email = 'u' || n || '@closedjobs.test';
+insert into public.subscriptions (profile_id, status, stripe_subscription_id)
+select id, 'trial', 'sub_closedjobs_test' from u where n = 1;
+
+-- j1..j12, posted 10 days ago unless changed below.
+insert into public.job_hopper_live (id, job_title, company_name, role_category, subscription_tier, ai_job_briefing, apply_link, posted_date)
+select ('00000000-0000-4000-8000-0000000009' || lpad(n::text, 2, '0'))::uuid, 'Job ' || n, 'Closed Jobs Co', 'engineering', 'core', '',
+       'https://closedjobs.test/jobs/' || n, now() - interval '10 days'
+from generate_series(1, 12) n;
+create temp table j as
+select n, ('00000000-0000-4000-8000-0000000009' || lpad(n::text, 2, '0'))::uuid as id from generate_series(1, 12) n;
+
+create function pg_temp.chk(job integer, st text, meth text, ago interval) returns void language sql as $$
+  insert into public.job_vacancy_checks (job_id, status, method, checked_at, host)
+  select id, st, meth, now() - ago, 'closedjobs.test' from j where n = job
+$$;
+create function pg_temp.closed(job integer) returns boolean language sql as $$
+  select public.job_is_closed(id) from j where n = job
+$$;
+
+do $$
+begin
+  -- definitive closed: closed right away
+  perform pg_temp.chk(1, 'closed', 'greenhouse_api', '1 hour');
+  perform pg_temp.chk(2, 'closed', 'bamboohr_page', '1 hour');
+  assert pg_temp.closed(1) and pg_temp.closed(2), 'definitive closed should close at once';
+
+  -- a single generic closed doesn't
+  perform pg_temp.chk(3, 'closed', 'generic_page', '1 hour');
+  assert not pg_temp.closed(3), 'one generic closed closed the job';
+
+  -- two generic closed under 20 hours apart don't
+  perform pg_temp.chk(4, 'closed', 'generic_page', '19 hours');
+  perform pg_temp.chk(4, 'closed', 'generic_page', '1 hour');
+  assert not pg_temp.closed(4), 'generic closed 18h apart closed the job';
+
+  -- two generic closed 20+ hours apart do, even with an unverified in between
+  perform pg_temp.chk(5, 'closed', 'generic_page', '22 hours');
+  perform pg_temp.chk(5, 'unverified', 'error', '10 hours');
+  perform pg_temp.chk(5, 'closed', 'generic_page', '1 hour');
+  assert pg_temp.closed(5), 'generic closed 21h apart should close';
+
+  -- an open result between the two resets the count
+  perform pg_temp.chk(6, 'closed', 'generic_page', '30 hours');
+  perform pg_temp.chk(6, 'likely_open', 'generic_page', '25 hours');
+  perform pg_temp.chk(6, 'closed', 'generic_page', '1 hour');
+  assert not pg_temp.closed(6), 'open in between should reset generic closed';
+
+  -- unverified never closes, however many there are
+  perform pg_temp.chk(7, 'unverified', 'unsupported_host', '50 hours');
+  perform pg_temp.chk(7, 'unverified', 'error', '1 hour');
+  assert not pg_temp.closed(7), 'unverified closed the job';
+  -- ...and doesn't reopen a closed one
+  perform pg_temp.chk(1, 'unverified', 'error', '1 minute');
+  assert pg_temp.closed(1), 'later unverified reopened a closed job';
+
+  -- a newer open answer wins over an older definitive closed
+  perform pg_temp.chk(8, 'closed', 'lever_api', '2 days');
+  perform pg_temp.chk(8, 'open', 'lever_api', '1 hour');
+  assert not pg_temp.closed(8), 'newer open should win';
+
+  raise notice 'PASS job_is_closed';
+end $$;
+
+-- Priority: j9 matched to u1 (live access), j10 matched to u2 recently, j11 only posted
+-- recently, j12 posted 60 days ago and unmatched (not in the pool). j3 (generic closed
+-- 1h ago, not due) and j1 (closed) are matched to u1 too.
+update public.job_hopper_live set posted_date = now() - interval '60 days' where id = (select id from j where n = 12);
+insert into public.job_matches (profile_id, job_id)
+select (select id from u where n = 1), id from j where n in (1, 3, 9)
+union all
+select (select id from u where n = 2), id from j where n = 10;
+
+do $$
+declare
+  got uuid[];
+  mine uuid[];
+  t1 integer;
+begin
+  select array_agg(c.job_id order by ord) into got
+  from (select c.*, row_number() over () as ord from public.vacancy_check_candidates(100000) c) c;
+  select array_agg(id order by array_position(got, id)) into mine from j where id = any(got);
+
+  assert (select id from j where n = 9) = mine[1], 'live-access match should come first';
+  assert (select id from j where n = 10) = mine[2], 'recent match should come second';
+  assert array_position(mine, (select id from j where n = 11)) > 2, 'recent unmatched job should come after matches';
+  assert not ((select id from j where n = 12) = any(got)), 'job older than 45 days and unmatched was a candidate';
+  select tier into t1 from public.vacancy_check_candidates(100000) where job_id = (select id from j where n = 9);
+  assert t1 = 1, 'live-access match should be tier 1';
+
+  -- never recheck closed (hidden) jobs, however old the check; don't recheck fresh checks
+  update public.job_vacancy_checks set checked_at = now() - interval '5 days' where job_id = (select id from j where n = 2);
+  assert not ((select id from j where n = 2) in (select job_id from public.vacancy_check_candidates(100000))), 'closed job with a 5-day-old check offered for recheck';
+  assert not ((select id from j where n = 1) = any(got)), 'closed job offered for recheck';
+  assert not ((select id from j where n = 5) = any(got)), 'generic-confirmed closed job offered for recheck';
+  assert not ((select id from j where n = 3) = any(got)), 'generic closed under 20h offered for recheck';
+  assert not ((select id from j where n = 8) = any(got)), 'open job checked 1h ago offered for recheck';
+
+  -- due rules: generic closed 20h+ ago is due (confirmation); open is due after 3 days
+  perform pg_temp.chk(11, 'closed', 'generic_page', '21 hours');
+  assert (select id from j where n = 11) in (select job_id from public.vacancy_check_candidates(100000)), 'pending generic closed not due after 20h';
+  perform pg_temp.chk(10, 'open', 'generic_page', '2 days');
+  assert not ((select id from j where n = 10) in (select job_id from public.vacancy_check_candidates(100000))), 'open job rechecked before 3 days';
+  update public.job_vacancy_checks set checked_at = now() - interval '73 hours' where job_id = (select id from j where n = 10);
+  assert (select id from j where n = 10) in (select job_id from public.vacancy_check_candidates(100000)), 'open job not rechecked after 3 days';
+
+  assert (select count(*) from public.vacancy_check_candidates(1)) = 1, 'limit not applied';
+  raise notice 'PASS vacancy_check_candidates';
+end $$;
+
+-- Hiding: u1 matches j1 (closed), j3 (not closed), j9 (never checked).
+do $$
+declare
+  r jsonb;
+begin
+  r := public.closed_jobs_report();
+  assert (r->>'hide_closed_jobs')::boolean = false;
+  assert (r->>'would_hide_users')::int >= 1, 'report should count u1 while the flag is off';
+  assert (r->'closed_by_host'->>'closedjobs.test')::int = 3, format('closed by host: %s', r->'closed_by_host');
+
+  assert (select array_agg(x order by x) from unnest(public.closed_job_ids_among(array(select id from j))) as t(x)) =
+         (select array_agg(id order by id) from j where n in (1, 2, 5)), 'closed_job_ids_among';
+
+  assert not has_function_privilege('authenticated', 'public.job_is_closed(uuid)', 'execute');
+  assert not has_function_privilege('authenticated', 'public.closed_jobs_report()', 'execute');
+  assert not has_function_privilege('anon', 'public.job_hidden_as_closed(uuid)', 'execute');
+  raise notice 'PASS report and grants';
+end $$;
+
+create temp table seen (phase text, n integer);
+grant insert on seen to authenticated;
+grant select on j to authenticated;
+
+-- flag off: u1 sees all three matches
+do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000009a1","role":"authenticated"}', true); end $$;
+set local role authenticated;
+insert into seen select 'off', j.n from public.job_matches m join j on j.id = m.job_id;
+reset role;
+
+update public.growth_settings set hide_closed_jobs = true where id = 1;
+set local role authenticated;
+insert into seen select 'on', j.n from public.job_matches m join j on j.id = m.job_id;
+reset role;
+
+do $$
+begin
+  assert (select array_agg(n order by n) from seen where phase = 'off') = array[1, 3, 9], 'flag off should change nothing';
+  assert (select array_agg(n order by n) from seen where phase = 'on') = array[3, 9], 'flag on should hide only the closed job';
+  assert (select count(*) from public.job_matches where profile_id = (select id from u where n = 1)) = 3, 'a match was deleted';
+  raise notice 'PASS feed hiding behind hide_closed_jobs';
+end $$;
