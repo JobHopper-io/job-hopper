@@ -43,24 +43,23 @@ Deno.test('stage 1 for an institutional lead is the existing outbound template',
     const original = renderTemplate(lead.category, lead, 'outreach_nov_s1', SENDER)
     const r = renderOutreach({ subject: { kind: 'lead', lead }, stage: 1, campaign: 'nov', senderName: SENDER })
     assertEquals([r.subject, r.body], [original.subject, original.body], lead.category)
-    assertEquals(r.draft, false)
   }
 })
 
-Deno.test('stages 2-4 exist per category and are marked as drafts', () => {
+Deno.test('stages 2-4 exist per category; no draft flag on any email (approvals live in the DB)', () => {
   for (const category of ['university', 'employer', 'career_partner'] as const) {
     for (const stage of [2, 3, 4] as const) assert(LEAD_FOLLOWUPS[category][stage], `${category} s${stage}`)
   }
-  for (const { who, stage, r } of allEmails()) assertEquals(r.draft, who === 'prospect' || stage > 1, `${who} s${stage}`)
+  for (const { who, stage, r } of allEmails()) assertEquals('draft' in r, false, `${who} s${stage}`)
 })
 
-Deno.test('every email is fully filled; drafts have no prices, invented jobs or sponsorship claims', () => {
+Deno.test('every email is fully filled; newer copy has no prices, invented jobs or sponsorship claims', () => {
   for (const { who, stage, r } of allEmails()) {
     assertEquals(r.unfilled, [], `${who} s${stage}`)
     // Stage-1 lead copy is the existing reviewed template (its 'not a guessed "sponsors
     // visas" tag' trips the sponsorship pattern by wording, not by claim); the rule is
-    // about new draft copy.
-    if (r.draft) assertEquals(draftProblems(`${r.subject}\n${r.body}`), [], `${who} s${stage}`)
+    // about the newer copy.
+    if (who === 'prospect' || stage > 1) assertEquals(draftProblems(`${r.subject}\n${r.body}`), [], `${who} s${stage}`)
     assertEquals(/\$\s?\d|\bfree\b|% off|discount/i.test(r.body), false, `${who} s${stage}`)
     assert(r.body.includes(SENDER), `${who} s${stage} signed`)
   }
@@ -112,7 +111,6 @@ Deno.test('shortlist email: lists every job (3-5) inline and links the page', ()
     assert(r.body.includes(`https://job-hopper.io/s/${TOKEN}?`))
     assert(r.html.includes(`>See your shortlist</a>`))
     assertEquals(r.html.match(/Product Designer \d/g)?.length, n)
-    assertEquals(r.draft, true)
   }
 })
 

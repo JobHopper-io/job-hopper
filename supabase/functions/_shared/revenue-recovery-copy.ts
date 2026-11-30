@@ -9,8 +9,9 @@
  * 2026-11-12). Offers appear only when growth_settings.recovery_offers has a line for the
  * segment (empty by default).
  *
- * Stage 2 copy (sent 5 days after stage 1 if they haven't converted) is a DRAFT pending
- * approval; nothing sends it until recovery_auto_send is turned on or an admin sends.
+ * Stage 2 is sent 5 days after stage 1 if they haven't converted. Nothing here says
+ * whether a template may be sent: email-template-registry.ts hashes each segment/stage's
+ * text and only a template_approvals row for the current hash lets the runner send it.
  */
 import type { RevenueRecoverySegmentKey } from './revenue-recovery-segments.ts'
 
@@ -67,7 +68,6 @@ If you ran into a problem with checkout, just reply and tell us what happened.
 
 ${sign(ctx)}`,
     }),
-    // DRAFT, pending approval.
     2: (ctx, link) => ({
       subject: 'Any questions about Job-Hopper plans?',
       body: `${hello(ctx.firstName)}
@@ -91,7 +91,6 @@ Resubscribe: ${link('/pricing')}
 
 ${sign(ctx)}`,
     }),
-    // DRAFT, pending approval.
     2: (ctx, link) => ({
       subject: 'What would have made Job-Hopper worth keeping?',
       body: `${hello(ctx.firstName)}
@@ -115,7 +114,6 @@ See what Core includes: ${link('/pricing')}
 
 ${sign(ctx)}`,
     }),
-    // DRAFT, pending approval.
     2: (ctx, link) => ({
       subject: 'Keep your job search going without the free-plan cap',
       body: `${hello(ctx.firstName)}
@@ -139,7 +137,6 @@ See what Premium includes: ${link('/pricing')}
 
 ${sign(ctx)}`,
     }),
-    // DRAFT, pending approval.
     2: (ctx, link) => ({
       subject: 'Know which employers sponsor before you apply',
       body: `${hello(ctx.firstName)}
@@ -163,7 +160,6 @@ See the plans: ${link('/pricing')}
 
 ${sign(ctx)}`,
     }),
-    // DRAFT, pending approval.
     2: (ctx, link) => ({
       subject: 'Is the free plan enough for your search?',
       body: `${hello(ctx.firstName)}
@@ -187,7 +183,6 @@ Upload it from your profile: ${link('/profile')}
 
 ${sign(ctx)}`,
     }),
-    // DRAFT, pending approval.
     2: (ctx, link) => ({
       subject: 'Your Job-Hopper profile is still missing a resume',
       body: `${hello(ctx.firstName)}
@@ -211,7 +206,6 @@ It takes about a minute: ${link('/onboarding')}
 
 ${sign(ctx)}`,
     }),
-    // DRAFT, pending approval.
     2: (ctx, link) => ({
       subject: 'Your Job-Hopper setup is one step away',
       body: `${hello(ctx.firstName)}
@@ -235,7 +229,6 @@ Go to your dashboard: ${link('/dashboard')}
 
 ${sign(ctx)}`,
     }),
-    // DRAFT, pending approval.
     2: (ctx, link) => ({
       subject: 'Still looking for your next role?',
       body: `${hello(ctx.firstName)}

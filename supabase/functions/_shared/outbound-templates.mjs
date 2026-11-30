@@ -3,10 +3,11 @@
 // (_shared/outreach-sequences.ts). No imports at all, so both Node and Deno load it.
 //
 // Institutional stage 1 is the original reviewed copy from persona-campaign-copy.md
-// (moved here unchanged from outbound-dry-run.mjs). Everything marked DRAFT below is new
-// copy pending approval: institutional stages 2-4 (pain point, personal help, final
-// follow-up) and all four job-seeker stages. The drafts never name jobs or employers,
-// quote prices or promise sponsorship.
+// (moved here unchanged from outbound-dry-run.mjs). Whether a template may be sent is not
+// recorded here: _shared/email-template-registry.ts hashes each template's text and the
+// template_approvals table holds approvals per hash (approve in /admin/email-approvals).
+// The follow-up and job-seeker copy never names jobs or employers (beyond the prospect's
+// own shortlist), quotes prices or promises sponsorship.
 
 export const PARTNER_PAGE_BASE = 'https://job-hopper.io';
 const PARTNER_PAGE_PATHS = {
@@ -245,8 +246,12 @@ export const OUTREACH_STAGES = OUTREACH_STAGE_OFFSETS_DAYS.length;
 export const outreachSequenceKey = (campaign) => `outreach_${campaign}`;
 /** email_events.campaign and utm_campaign for one outreach email. */
 export const outreachCampaign = (campaign, stage) => `outreach_${campaign}_s${stage}`;
+/** email_events.template_key (and template_approvals.template_key) for one outreach stage:
+ * outreach_<lead category>_s<n> or outreach_prospect_s<n>. who is { kind, lead? }. */
+export const outreachTemplateKey = (who, stage) =>
+  `outreach_${who.kind === 'lead' ? who.lead.category : 'prospect'}_s${stage}`;
 
-// DRAFT, pending approval: institutional stages 2-4 per category.
+// Institutional stages 2-4 per category.
 //   2: the pain point   3: personal help   4: final follow-up
 export const LEAD_FOLLOWUPS = {
   university: {
@@ -373,7 +378,7 @@ Job-Hopper`,
   },
 };
 
-// DRAFT, pending approval: job-seeker prospects, all four stages. Stage 1 is the Day 3
+// Job-seeker prospects, all four stages. Stage 1 is the Day 3
 // shortlist email: 3-5 verified jobs inline plus the /s/:token page link ([Jobs] and
 // [Shortlist] are filled by renderOutreach from the prospect's ready shortlist). It names
 // only jobs on that shortlist, makes no sponsorship claim and quotes no prices.
@@ -465,7 +470,7 @@ export function prospectSignupUrl(campaign) {
 /**
  * One outreach email (without the footer, which the sender appends). subject is
  * { kind: 'lead', lead } or { kind: 'prospect', prospect }; campaign is the base tag.
- * Returns { subject, body, html, unfilled, fromName, replyTo, templateKey, draft }.
+ * Returns { subject, body, html, unfilled, fromName, replyTo, templateKey }.
  */
 export function renderOutreach({ subject: who, stage, campaign, senderName }) {
   const tag = outreachCampaign(campaign, stage);
@@ -478,8 +483,7 @@ export function renderOutreach({ subject: who, stage, campaign, senderName }) {
       ...renderWith(template, replacements),
       fromName: fromNameForCategory(category),
       replyTo: replyToForCategory(category),
-      templateKey: `outreach_${category}_s${stage}`,
-      draft: stage > 1,
+      templateKey: outreachTemplateKey(who, stage),
     };
   }
   const template = PROSPECT_STAGES[stage];
@@ -515,7 +519,16 @@ export function renderOutreach({ subject: who, stage, campaign, senderName }) {
     // ponytail: job seekers reply to the general partnerships inbox (routed into
     // reply-ingest) until a job-seeker inbox exists.
     replyTo: REPLY_TO_DEFAULT,
-    templateKey: `outreach_prospect_s${stage}`,
-    draft: true,
+    templateKey: outreachTemplateKey(who, stage),
+  };
+}
+
+/** Same wording and markup as scripts/outbound-unsubscribe.mjs renderFooter (a test keeps
+ * them equal); the scripts/ file isn't importable from a deployed edge function. */
+export function outreachFooter(unsubscribeUrl, postalAddress) {
+  return {
+    text: `\n\n--\nJob-Hopper, ${postalAddress}\nDon't want emails like this? Unsubscribe: ${unsubscribeUrl}`,
+    html: `\n<p style="margin:2em 0 0;font-size:12px;color:#6b7280;">Job-Hopper, ${escapeHtml(postalAddress)}<br>` +
+      `Don't want emails like this? <a href="${escapeHtml(unsubscribeUrl)}">Unsubscribe</a></p>`,
   };
 }

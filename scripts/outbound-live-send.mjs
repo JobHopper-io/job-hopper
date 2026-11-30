@@ -315,7 +315,7 @@ async function main() {
 }
 
 function printStage1(label, email, footer) {
-  console.log(`\n${label}${email.draft ? '  (DRAFT copy)' : ''}`);
+  console.log(`\n${label}`);
   console.log(`From: ${email.fromName}  Reply-To: ${email.replyTo}`);
   console.log(`Subject: ${email.subject}`);
   console.log(email.body + footer.text);

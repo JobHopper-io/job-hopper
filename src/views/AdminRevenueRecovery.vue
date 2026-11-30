@@ -190,7 +190,7 @@
           <label for="test-stage" class="block text-sm font-medium text-brand-charcoal mb-1">Email #</label>
           <select id="test-stage" v-model.number="testStage" class="input-field">
             <option :value="1">1</option>
-            <option :value="2">2 (draft copy)</option>
+            <option :value="2">2</option>
           </select>
         </div>
         <div class="flex-1 min-w-48">
