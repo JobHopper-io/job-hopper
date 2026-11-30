@@ -1,10 +1,23 @@
 -- Checks for 20261130120000_hide_closed_jobs.sql. Rolled back (the 20261125 migration
--- is only needed where job_vacancy_checks doesn't exist yet):
+-- is only needed where job_vacancy_checks doesn't exist yet; the seed feeds the backfill):
 --
 --   PGPASSWORD=postgres psql -h 127.0.0.1 -p 54432 -U postgres -d postgres -v ON_ERROR_STOP=1 \
 --     -c 'begin' -f supabase/migrations/20261125120000_reverse_recruiting_shortlists.sql \
+--     -f supabase/tests/hide_closed_jobs.seed.sql \
 --     -f supabase/migrations/20261130120000_hide_closed_jobs.sql \
 --     -f supabase/tests/hide_closed_jobs.test.sql -c 'rollback'
+
+-- Backfill (hide_closed_jobs.seed.sql rows, written before the migration ran).
+do $$
+begin
+  assert (select array_agg(substr(id::text, 36) || '=' || coalesce(closed_at::text, 'null') order by id)
+          from public.job_hopper_live where id::text like '00000000-0000-4000-8000-0000000008b_') =
+         array['1=' || '2026-11-20 10:00+00'::timestamptz::text, '2=' || '2026-11-21 07:00+00'::timestamptz::text,
+               '3=null', '4=null', '5=null'],
+         format('backfill: %s', (select array_agg(substr(id::text, 36) || '=' || coalesce(closed_at::text, 'null') order by id)
+                                 from public.job_hopper_live where id::text like '00000000-0000-4000-8000-0000000008b_'));
+  raise notice 'PASS closed_at backfill';
+end $$;
 
 -- u1 has a trial (live access), u2 has nothing. handle_new_user creates the profiles.
 insert into auth.users (id, email, email_confirmed_at) values
@@ -121,6 +134,56 @@ begin
   raise notice 'PASS vacancy_check_candidates';
 end $$;
 
+-- Trigger: closed_at always equals job_is_closed(), and only writes when it flips.
+-- j13 is a fresh job; ctid tells whether its job_hopper_live row was rewritten (xmin
+-- can't: the whole test is one transaction).
+insert into public.job_hopper_live (id, job_title, company_name, role_category, subscription_tier, ai_job_briefing, apply_link, posted_date)
+values ('00000000-0000-4000-8000-000000000913', 'Job 13', 'Closed Jobs Co', 'engineering', 'core', '', 'https://closedjobs.test/jobs/13', now());
+insert into j values (13, '00000000-0000-4000-8000-000000000913');
+
+create function pg_temp.closed_at(job integer) returns timestamptz language sql as $$
+  select l.closed_at from public.job_hopper_live l join j on j.id = l.id where j.n = job
+$$;
+create function pg_temp.row_version(job integer) returns tid language sql as $$
+  select l.ctid from public.job_hopper_live l join j on j.id = l.id where j.n = job
+$$;
+
+do $$
+declare
+  v tid;
+begin
+  -- every job the earlier sections closed or didn't got closed_at to match
+  assert (select count(*) from j join public.job_hopper_live l on l.id = j.id
+          where (l.closed_at is not null) <> public.job_is_closed(j.id)) = 0, 'closed_at out of step with job_is_closed';
+
+  -- first generic closed: nothing; second 20h+ later: set to that second check
+  perform pg_temp.chk(13, 'closed', 'generic_page', '30 hours');
+  assert pg_temp.closed_at(13) is null, 'one generic closed set closed_at';
+  perform pg_temp.chk(13, 'closed', 'generic_page', '2 hours');
+  assert pg_temp.closed_at(13) = (select max(checked_at) from public.job_vacancy_checks where job_id = (select id from j where n = 13)),
+         'second generic closed 28h later did not set closed_at';
+
+  -- unverified: no change and no write; a repeat closed result: no rewrite either
+  v := pg_temp.row_version(13);
+  perform pg_temp.chk(13, 'unverified', 'error', '1 hour');
+  perform pg_temp.chk(13, 'closed', 'generic_page', '30 minutes');
+  assert pg_temp.closed_at(13) is not null and pg_temp.row_version(13) = v, 'unverified or repeat closed rewrote the job row';
+
+  -- open clears it; unverified after that keeps it open
+  perform pg_temp.chk(13, 'open', 'generic_page', '10 minutes');
+  assert pg_temp.closed_at(13) is null, 'open result did not clear closed_at';
+  v := pg_temp.row_version(13);
+  perform pg_temp.chk(13, 'unverified', 'error', '5 minutes');
+  assert pg_temp.closed_at(13) is null and pg_temp.row_version(13) = v, 'unverified after open changed the job row';
+
+  -- definitive closed sets it at once; deleting that check reopens
+  perform pg_temp.chk(13, 'closed', 'workday_api', '1 minute');
+  assert pg_temp.closed_at(13) is not null, 'definitive closed did not set closed_at';
+  delete from public.job_vacancy_checks where job_id = (select id from j where n = 13) and method = 'workday_api';
+  assert pg_temp.closed_at(13) is null, 'deleting the closing check did not clear closed_at';
+  raise notice 'PASS closed_at trigger';
+end $$;
+
 -- Hiding: u1 matches j1 (closed), j3 (not closed), j9 (never checked).
 do $$
 declare
@@ -136,17 +199,21 @@ begin
 
   assert not has_function_privilege('authenticated', 'public.job_is_closed(uuid)', 'execute');
   assert not has_function_privilege('authenticated', 'public.closed_jobs_report()', 'execute');
-  assert not has_function_privilege('anon', 'public.job_hidden_as_closed(uuid)', 'execute');
+  assert not has_function_privilege('anon', 'public.job_closed(uuid)', 'execute');
+  assert not has_function_privilege('anon', 'public.hide_closed_jobs_on()', 'execute');
+  assert not has_function_privilege('authenticated', 'public.sync_job_closed_at()', 'execute');
 
   -- every function reads job_vacancy_checks as its owner, with a pinned search_path
   assert (select count(*) from pg_proc
           where oid in ('public.job_is_closed(uuid)'::regprocedure,
-                        'public.job_hidden_as_closed(uuid)'::regprocedure,
+                        'public.job_closed(uuid)'::regprocedure,
+                        'public.hide_closed_jobs_on()'::regprocedure,
+                        'public.sync_job_closed_at()'::regprocedure,
                         'public.vacancy_check_candidates(integer)'::regprocedure,
                         'public.closed_job_ids_among(uuid[])'::regprocedure,
                         'public.closed_jobs_report()'::regprocedure)
             and prosecdef
-            and proconfig = array['search_path=public']) = 5, 'a function is not security definer with search_path=public';
+            and proconfig = array['search_path=public']) = 7, 'a function is not security definer with search_path=public';
   raise notice 'PASS report, grants, security definer';
 end $$;
 
