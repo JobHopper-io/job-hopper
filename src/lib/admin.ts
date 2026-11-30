@@ -110,6 +110,21 @@ export interface GrowthDashboardReport {
     /** Completed checkout within 30 days of their first send. */
     paid30d: number
   }[]
+  /** Prospect campaigns per A/B variant: sent/delivered are emails; the rest are people
+   * counted from their first send in that campaign and variant. */
+  campaignVariants: {
+    campaign: string
+    name: string
+    locked: boolean
+    variant: string | null
+    sent: number
+    delivered: number
+    replies: number
+    /** Replies classed interested, role_request, pricing or assistance. */
+    positiveReplies: number
+    signups: number
+    paid: number
+  }[]
   /** Reverse-recruiting shortlists (/s/:token). Each step is its own all-time count, not a cohort. */
   reverseRecruiting: {
     built: number

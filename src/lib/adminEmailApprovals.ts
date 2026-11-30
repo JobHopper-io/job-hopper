@@ -22,6 +22,10 @@ export interface EmailTemplateRow {
   sequenceLabel: string
   stage: number
   kind: 'recovery' | 'outreach'
+  /** A/B variant ('a' | 'b') of a campaign template; null when the template has none. */
+  variant: string | null
+  /** Part of a locked campaign: approvable, but nobody is enrolled in it yet. */
+  locked: boolean
   contentHash: string
   status: EmailTemplateStatus
   preview: { subject: string; html: string; text: string }

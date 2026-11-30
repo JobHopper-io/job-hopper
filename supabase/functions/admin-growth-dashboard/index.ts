@@ -11,6 +11,7 @@ import { callChatCompletion } from '../_shared/llm.ts'
 import { type OutboundEventRow, summarizeOutboundEmails } from '../_shared/outbound-email-stats.ts'
 import { GROWTH_SUMMARY_SYSTEM, growthSummaryUserMessage } from '../_shared/growth-summary-prompt.ts'
 import { RECOVERY_SEGMENT_PRIORITY, SEGMENT_LABELS } from '../_shared/revenue-recovery-segments.ts'
+import { campaignByKey, campaignKeyForSegment, PROSPECT_CAMPAIGNS, VARIANTS } from '../_shared/campaigns.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -302,13 +303,40 @@ serve(async (req) => {
     const recoveryCounts = (recoveryData ?? {}) as Record<string, { sent: number; delivered: number; came_back: number; paid_30d: number }>
     const recoveryFunnel = RECOVERY_SEGMENT_PRIORITY.map((segment) => {
       const c = recoveryCounts[segment]
+      // User campaigns are labels on existing segments (campaigns.ts), e.g. Welcome Back.
+      const campaign = campaignByKey(campaignKeyForSegment(segment))
       return {
         segment,
-        label: SEGMENT_LABELS[segment],
+        label: campaign ? `${SEGMENT_LABELS[segment]} (${campaign.name})` : SEGMENT_LABELS[segment],
         sent: c?.sent ?? 0,
         delivered: c?.delivered ?? 0,
         cameBack: c?.came_back ?? 0,
         paid30d: c?.paid_30d ?? 0,
+      }
+    })
+
+    // Prospect campaigns per A/B variant (migration 20261201120000). Every prospect
+    // campaign gets both variant rows (zeros until it sends); tags not in campaigns.ts
+    // (older outreach) are listed as they are. No winner is picked here.
+    const { data: cvData, error: cvError } = await supabaseAdminClient.rpc('campaign_variant_funnel')
+    if (cvError) throw new Error(`Failed to load campaign_variant_funnel: ${cvError.message}`)
+    type VariantCounts = { campaign: string; variant: string | null; sent: number; delivered: number; replies: number; positive_replies: number; signups: number; paid: number }
+    const cvRows = (cvData ?? []) as VariantCounts[]
+    const cvKey = (campaign: string, variant: string | null) => `${campaign}|${variant ?? ''}`
+    const cvByKey = new Map(cvRows.map((r) => [cvKey(r.campaign, r.variant), r]))
+    const campaignVariants = [
+      ...PROSPECT_CAMPAIGNS.flatMap((c) => VARIANTS.map((v) => ({ campaign: c.key, name: c.name, locked: c.locked, variant: v as string | null }))),
+      ...cvRows.filter((r) => !PROSPECT_CAMPAIGNS.some((c) => c.key === r.campaign)).map((r) => ({ campaign: r.campaign, name: r.campaign, locked: false, variant: r.variant })),
+    ].map((row) => {
+      const c = cvByKey.get(cvKey(row.campaign, row.variant))
+      return {
+        ...row,
+        sent: c?.sent ?? 0,
+        delivered: c?.delivered ?? 0,
+        replies: c?.replies ?? 0,
+        positiveReplies: c?.positive_replies ?? 0,
+        signups: c?.signups ?? 0,
+        paid: c?.paid ?? 0,
       }
     })
 
@@ -403,6 +431,7 @@ serve(async (req) => {
           outboundPaid: counts.funnel.outbound_paid,
         },
         recoveryFunnel,
+        campaignVariants,
         reverseRecruiting: {
           built: rr.built ?? 0,
           ready: rr.ready ?? 0,

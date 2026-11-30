@@ -38,6 +38,8 @@ export async function listTemplates(rows: ApprovalRow[]) {
       sequenceLabel: t.sequenceLabel,
       stage: t.stage,
       kind: t.kind,
+      variant: t.variant,
+      locked: t.locked,
       contentHash: hash,
       status: approvalStatus(t.key, hash, rows),
       preview: t.render(),

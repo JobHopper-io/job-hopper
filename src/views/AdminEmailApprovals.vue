@@ -8,7 +8,9 @@
         Every recovery and outreach email, rendered with sample data. A template is sent only while it's approved
         for its current wording: any change to its text moves it to "Changed since approval" until someone approves
         it again. Unapproved sends are held (skipped as <code>template_not_approved</code>), not cancelled, and go
-        out on the next run after approval. Transactional email is not gated here.
+        out on the next run after approval. Campaign templates have two subject variants (A and B), each approved
+        on its own; a person whose variant isn't approved is held, never switched. Locked campaigns can be approved
+        ahead of time, but nobody is enrolled in them until their tool exists. Transactional email is not gated here.
       </p>
     </header>
 
@@ -30,7 +32,9 @@
       >
         <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
           <div>
-            <p class="text-xs text-neutral-muted">Stage {{ t.stage }} · <code>{{ t.key }}</code></p>
+            <p class="text-xs text-neutral-muted">
+              Stage {{ t.stage }}<template v-if="t.variant"> · Variant {{ t.variant.toUpperCase() }}</template> · <code>{{ t.key }}</code>
+            </p>
             <p class="font-medium text-brand-charcoal">{{ t.preview.subject }}</p>
           </div>
           <span class="text-xs font-medium rounded-full px-3 py-1" :class="STATUS[t.status].badge">
