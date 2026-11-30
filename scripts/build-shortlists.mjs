@@ -131,7 +131,7 @@ async function main() {
       reused += 1;
     } else {
       result = await verifier.verify(job.applyLink);
-      newChecks.push({ job_id: job.id, status: result.status, method: result.method, http_status: result.httpStatus, checked_at: result.checkedAt });
+      newChecks.push({ job_id: job.id, status: result.status, method: result.method, http_status: result.httpStatus, checked_at: result.checkedAt, host: result.host });
       if (write) must(await db.from('job_vacancy_checks').insert(newChecks.at(-1)), 'insert job_vacancy_checks');
     }
     thisRun.set(job.id, result);
