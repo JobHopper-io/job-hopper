@@ -137,28 +137,47 @@ begin
   assert not has_function_privilege('authenticated', 'public.job_is_closed(uuid)', 'execute');
   assert not has_function_privilege('authenticated', 'public.closed_jobs_report()', 'execute');
   assert not has_function_privilege('anon', 'public.job_hidden_as_closed(uuid)', 'execute');
-  raise notice 'PASS report and grants';
+
+  -- every function reads job_vacancy_checks as its owner, with a pinned search_path
+  assert (select count(*) from pg_proc
+          where oid in ('public.job_is_closed(uuid)'::regprocedure,
+                        'public.job_hidden_as_closed(uuid)'::regprocedure,
+                        'public.vacancy_check_candidates(integer)'::regprocedure,
+                        'public.closed_job_ids_among(uuid[])'::regprocedure,
+                        'public.closed_jobs_report()'::regprocedure)
+            and prosecdef
+            and proconfig = array['search_path=public']) = 5, 'a function is not security definer with search_path=public';
+  raise notice 'PASS report, grants, security definer';
 end $$;
 
-create temp table seen (phase text, n integer);
+-- u2 also matches closed j2 (u2 already matches open j10).
+insert into public.job_matches (profile_id, job_id) select (select id from u where n = 2), id from j where n = 2;
+
+create temp table seen (who text, phase text, n integer);
 grant insert on seen to authenticated;
 grant select on j to authenticated;
 
--- flag off: u1 sees all three matches
-do $$ begin perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000009a1","role":"authenticated"}', true); end $$;
-set local role authenticated;
-insert into seen select 'off', j.n from public.job_matches m join j on j.id = m.job_id;
-reset role;
-
+-- As each user, through PostgREST's role (authenticated, never service_role), flag off then on.
+create function pg_temp.as_user(who text, sub text, phase text) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', sub, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  insert into seen select who, phase, j.n from public.job_matches m join j on j.id = m.job_id;
+  reset role;
+end $$;
+select pg_temp.as_user('u1', '00000000-0000-4000-8000-0000000009a1', 'off'),
+       pg_temp.as_user('u2', '00000000-0000-4000-8000-0000000009a2', 'off');
 update public.growth_settings set hide_closed_jobs = true where id = 1;
-set local role authenticated;
-insert into seen select 'on', j.n from public.job_matches m join j on j.id = m.job_id;
-reset role;
+select pg_temp.as_user('u1', '00000000-0000-4000-8000-0000000009a1', 'on'),
+       pg_temp.as_user('u2', '00000000-0000-4000-8000-0000000009a2', 'on');
 
 do $$
 begin
-  assert (select array_agg(n order by n) from seen where phase = 'off') = array[1, 3, 9], 'flag off should change nothing';
-  assert (select array_agg(n order by n) from seen where phase = 'on') = array[3, 9], 'flag on should hide only the closed job';
+  assert current_user = 'postgres', 'role not reset';
+  assert (select array_agg(n order by n) from seen where who = 'u1' and phase = 'off') = array[1, 3, 9], 'flag off should change nothing (u1)';
+  assert (select array_agg(n order by n) from seen where who = 'u2' and phase = 'off') = array[2, 10], 'flag off should change nothing (u2)';
+  assert (select array_agg(n order by n) from seen where who = 'u1' and phase = 'on') = array[3, 9], 'flag on should hide only the closed job (u1)';
+  assert (select array_agg(n order by n) from seen where who = 'u2' and phase = 'on') = array[10], 'flag on should hide only the closed job (u2)';
   assert (select count(*) from public.job_matches where profile_id = (select id from u where n = 1)) = 3, 'a match was deleted';
   raise notice 'PASS feed hiding behind hide_closed_jobs';
 end $$;
