@@ -325,6 +325,18 @@
       </router-link>
 
       <router-link
+        to="/admin/email-approvals"
+        class="group rounded-2xl border border-neutral-border bg-white/40 hover:bg-white shadow-sm hover:shadow-md transition-all duration-150 px-6 py-5 block"
+      >
+        <h2 class="text-base font-heading font-semibold text-brand-charcoal mb-1">
+          Email Approvals
+        </h2>
+        <p class="text-sm text-neutral-body">
+          Preview and approve recovery and outreach email wording. Unapproved emails are held, not sent.
+        </p>
+      </router-link>
+
+      <router-link
         to="/admin/institutional-leads"
         class="group rounded-2xl border border-neutral-border bg-white/40 hover:bg-white shadow-sm hover:shadow-md transition-all duration-150 px-6 py-5 block"
       >
