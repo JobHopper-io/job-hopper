@@ -14,12 +14,14 @@ import { claimScheduledRow, markSent, type SequenceSubject, stopSequence, unclai
 export interface OutreachSettings {
   outreach_auto_send: boolean
   outreach_max_per_run: number
+  /** Offer lines keyed by recovery segment or campaign key; empty by default. */
+  recovery_offers: Record<string, string>
 }
 
 export async function loadOutreachSettings(db: SupabaseClient): Promise<OutreachSettings> {
-  const { data, error } = await db.from('growth_settings').select('outreach_auto_send, outreach_max_per_run').eq('id', 1).maybeSingle()
+  const { data, error } = await db.from('growth_settings').select('outreach_auto_send, outreach_max_per_run, recovery_offers').eq('id', 1).maybeSingle()
   if (error) throw new Error(`growth_settings: ${error.message}`)
-  return (data as OutreachSettings | null) ?? { outreach_auto_send: false, outreach_max_per_run: 25 }
+  return (data as OutreachSettings | null) ?? { outreach_auto_send: false, outreach_max_per_run: 25, recovery_offers: {} }
 }
 
 /** A prospect's newest shortlist that can be sent: status ready and not expired. */
@@ -62,14 +64,18 @@ export function groupSequences(rows: Joined[]): OutreachSequence[] {
     const seq = bySeq.get(key) ?? { subject, sequenceKey: r.sequence_key, rows: [] }
     seq.rows.push({
       id: r.id, sequence_key: r.sequence_key, sequence_stage: r.sequence_stage, scheduled_date: r.scheduled_date,
-      sent_date: r.sent_date, claimed_at: r.claimed_at, stop_reason: r.stop_reason, created_at: r.created_at,
+      sent_date: r.sent_date, claimed_at: r.claimed_at, stop_reason: r.stop_reason, created_at: r.created_at, variant: r.variant ?? null,
     })
     bySeq.set(key, seq)
   }
   return [...bySeq.values()]
 }
 
-export function createOutreachDeps(db: SupabaseClient, env: { get(name: string): string | undefined }): OutreachDeps {
+export function createOutreachDeps(
+  db: SupabaseClient,
+  env: { get(name: string): string | undefined },
+  offers: Record<string, string> = {},
+): OutreachDeps {
   return {
     approvedTemplates: () => loadApprovedTemplateKeys(db),
 
@@ -79,7 +85,7 @@ export function createOutreachDeps(db: SupabaseClient, env: { get(name: string):
       for (let from = 0; ; from += 1000) {
         const { data, error } = await db
           .from('followup_sequences')
-          .select(`id, sequence_key, sequence_stage, scheduled_date, sent_date, claimed_at, stop_reason, created_at, institutional_lead_id, prospect_id, institutional_leads(${LEAD_FIELDS}), prospects(${PROSPECT_FIELDS})`)
+          .select(`id, sequence_key, sequence_stage, scheduled_date, sent_date, claimed_at, stop_reason, created_at, variant, institutional_lead_id, prospect_id, institutional_leads(${LEAD_FIELDS}), prospects(${PROSPECT_FIELDS})`)
           .like('sequence_key', 'outreach\\_%')
           .order('id')
           .range(from, from + 999)
@@ -123,7 +129,7 @@ export function createOutreachDeps(db: SupabaseClient, env: { get(name: string):
       if (error) throw new Error(`mark contacted: ${error.message}`)
     },
 
-    async send(subject, stage, campaign) {
+    async send(subject, stage, campaign, variant) {
       const to = subject.kind === 'lead' ? subject.lead.contact_email : subject.prospect.email_normalized
       if (!to) return { success: false, emailEventId: null, error: 'no email address' }
       // Every outreach email carries the postal address and a signed unsubscribe link
@@ -139,7 +145,10 @@ export function createOutreachDeps(db: SupabaseClient, env: { get(name: string):
         shortlist = await readyShortlistFor(db, subject.id, new Date())
         if (!shortlist) return { success: false, emailEventId: null, error: 'no ready, unexpired shortlist' }
       }
-      const email = renderOutreach({ subject: { ...subject, shortlist }, stage, campaign, senderName: env.get('SENDER_NAME') || 'Job-Hopper Team' })
+      const email = renderOutreach({
+        subject: { ...subject, shortlist }, stage, campaign, variant, offer: offers[campaign] ?? null,
+        senderName: env.get('SENDER_NAME') || 'Job-Hopper Team',
+      })
       if (email.unfilled.length) return { success: false, emailEventId: null, error: `unfilled placeholders: ${email.unfilled.join(', ')}` }
       const tag = outreachCampaign(campaign, stage)
       const result = await sendEmail({
@@ -156,6 +165,7 @@ export function createOutreachDeps(db: SupabaseClient, env: { get(name: string):
         campaign: tag,
         templateKey: email.templateKey,
         sequenceStage: stage,
+        variant: email.variant,
         institutionalLeadId: subject.kind === 'lead' ? subject.id : null,
         prospectId: subject.kind === 'prospect' ? subject.id : null,
         payload: { sequence_key: `outreach_${campaign}`, stage },

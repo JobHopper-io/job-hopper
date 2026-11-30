@@ -2,7 +2,6 @@ import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.t
 import { renderFooter } from '../../../../scripts/outbound-unsubscribe.mjs'
 import { outreachFooter } from '../outbound-templates.mjs'
 import { groupSequences } from '../outreach-deps.ts'
-import { TEMPLATE_REGISTRY } from '../email-template-registry.ts'
 import {
   nextStageDue,
   outreachBlock,
@@ -34,7 +33,11 @@ const row = (over: Partial<OutreachRow>): OutreachRow => ({
 })
 
 /** In-memory followup_sequences + email log, with the same atomic claim as the DB. */
-function store(subjects: OutreachSubject[], state: (s: OutreachSubject) => Partial<OutreachState> = () => ({}), approved = new Set(TEMPLATE_REGISTRY.map((t) => t.key))) {
+// Template approval and campaign rules have their own tests (email-template-approvals.test.ts);
+// here every template counts as approved so the sequence rules are tested alone.
+const ALL_APPROVED: ReadonlySet<string> = { has: () => true } as unknown as ReadonlySet<string>
+
+function store(subjects: OutreachSubject[], state: (s: OutreachSubject) => Partial<OutreachState> = () => ({}), approved = ALL_APPROVED) {
   const rows: (OutreachRow & { subject: OutreachSubject })[] = subjects.map((subject) => ({ ...row({}), subject }))
   const sent: { who: string; stage: number; at: string }[] = []
   const stops: { who: string; reason: string }[] = []

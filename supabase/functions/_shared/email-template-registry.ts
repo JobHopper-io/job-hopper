@@ -1,17 +1,20 @@
 /**
  * Every marketing and outreach email template, in one list: recovery (2 stages per B2C
  * segment), institutional outreach (4 stages per lead category) and job-seeker outreach
- * (4 stages). Transactional templates (receipts, digests, alerts) are not here and are
+ * (4 stages per campaign in campaigns.ts, one template per A/B variant, locked campaigns
+ * included so their copy can be reviewed). Transactional templates (receipts, digests, alerts) are not here and are
  * never gated.
  *
  * A template may be sent only while template_approvals has a row for its key AND its
  * current content hash: any wording change is a new hash, so it needs a new approval.
  * The hash covers the template's own text with placeholders, every variant included
  * (recovery: with and without the optional role/offer/search-count wording; institutional
- * stage 1: the per-lead and the generic merged-contact copy). Hashing rendered text, not
+ * stage 1: the per-lead and the generic merged-contact copy; prospect variants: that
+ * variant's subject, the stage body and the offer slot if the variant carries one). Hashing rendered text, not
  * function source, keeps it identical locally and in the deployed (transpiled) bundle.
  *
- * To add a campaign: add its entries to TEMPLATE_REGISTRY. It starts unapproved.
+ * To add a prospect campaign: add it to campaigns.ts; its templates register themselves
+ * here and start unapproved.
  */
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.57.4'
 import {
@@ -20,10 +23,10 @@ import {
   OUTREACH_STAGES,
   outreachFooter,
   outreachTemplateKey,
-  PROSPECT_STAGES,
   renderOutreach,
   TEMPLATES,
 } from './outbound-templates.mjs'
+import { type Campaign, PROSPECT_CAMPAIGNS, type Variant, VARIANTS, variantCopy } from './campaigns.ts'
 import { buildSegmentCopy, recoveryCampaign, type RecoveryStage, type SegmentCopyContext } from './revenue-recovery-copy.ts'
 import { recoverySendOptions } from './recovery-sequences.ts'
 import { RECOVERY_SEGMENT_PRIORITY, type RecoveryCandidate, type RevenueRecoverySegmentKey, SEGMENT_LABELS } from './revenue-recovery-segments.ts'
@@ -44,6 +47,10 @@ export interface RegisteredTemplate {
   sequenceLabel: string
   stage: number
   kind: TemplateKind
+  /** A/B variant (prospect campaigns); null for templates without variants. */
+  variant: Variant | null
+  /** Part of a locked campaign: approvable, but nobody is enrolled in it. */
+  locked: boolean
   /** The text the content hash covers: subject and body with placeholders, every variant. */
   source(): unknown
   /** Subject, HTML and plain text exactly as sent, with realistic sample data. */
@@ -60,6 +67,8 @@ const SAMPLE_FOOTER = {
 }
 const SAMPLE_POSTAL = '123 Sample St, Austin, TX 78701'
 const SAMPLE_SENDER = 'Sam at Job-Hopper'
+/** Shown only in a campaign's offerVariant preview (real offers come from growth_settings). */
+const SAMPLE_OFFER = '[Offer line from growth_settings, if one is configured]'
 
 const sampleCandidate: RecoveryCandidate = {
   profile_id: 'sample', email: 'maria.lopez@example.com', first_name: 'Maria', target_job_title: 'UX Designer',
@@ -101,6 +110,8 @@ function recoveryEntry(segment: RevenueRecoverySegmentKey, stage: RecoveryStage)
     sequenceLabel: `Recovery: ${SEGMENT_LABELS[segment]}`,
     stage,
     kind: 'recovery',
+    variant: null,
+    locked: false,
     source: () => RECOVERY_VARIANTS(key).map((ctx) => buildSegmentCopy(segment, stage, ctx)),
     render: () => {
       const o = recoverySendOptions({ candidate: sampleCandidate, segment, stage, footer: SAMPLE_FOOTER })
@@ -116,10 +127,9 @@ type Copy = { subject: string; body: string }
 const LEAD_STAGE_1 = TEMPLATES as Record<string, Copy>
 const LEAD_GENERIC = GENERIC_TEMPLATES as Record<string, Copy>
 const LEAD_LATER = LEAD_FOLLOWUPS as Record<string, Record<number, Copy>>
-const PROSPECT = PROSPECT_STAGES as Record<number, Copy>
 
-function outreachPreview(who: Record<string, unknown>, stage: number): RenderedPreview {
-  const r = renderOutreach({ subject: who, stage, campaign: 'preview', senderName: SAMPLE_SENDER })
+function outreachPreview(who: Record<string, unknown>, stage: number, campaign = 'preview', variant: Variant | null = null): RenderedPreview {
+  const r = renderOutreach({ subject: who, stage, campaign, senderName: SAMPLE_SENDER, variant, offer: SAMPLE_OFFER })
   const footer = outreachFooter(SAMPLE_FOOTER.unsubscribeUrl, SAMPLE_POSTAL)
   return { subject: r.subject, html: r.html + footer.html, text: r.body + footer.text }
 }
@@ -132,20 +142,28 @@ function leadEntry(category: string, stage: number): RegisteredTemplate {
     sequenceLabel: `Outreach: ${CATEGORY_LABELS[category]}`,
     stage,
     kind: 'outreach',
+    variant: null,
+    locked: false,
     source: () => (stage === 1 ? { lead: LEAD_STAGE_1[category], generic: LEAD_GENERIC[category] } : LEAD_LATER[category][stage]),
     render: () => outreachPreview({ kind: 'lead', lead }, stage),
   }
 }
 
-function prospectEntry(stage: number): RegisteredTemplate {
+function campaignEntry(c: Campaign, stage: number, variant: Variant): RegisteredTemplate {
   return {
-    key: outreachTemplateKey({ kind: 'prospect' }, stage),
-    sequence: 'outreach_prospect',
-    sequenceLabel: 'Outreach: Job seekers',
+    key: outreachTemplateKey({ kind: 'prospect' }, stage, c.key, variant),
+    sequence: `outreach_${c.key}`,
+    sequenceLabel: `Campaign: ${c.name}${c.locked ? ' (locked)' : ''}`,
     stage,
     kind: 'outreach',
-    source: () => PROSPECT[stage],
-    render: () => outreachPreview({ kind: 'prospect', prospect: SAMPLE_PROSPECT, shortlist: stage === 1 ? SAMPLE_SHORTLIST : null }, stage),
+    variant,
+    locked: c.locked,
+    source: () => {
+      const v = variantCopy(c, stage, variant)
+      return { subject: v.subject, body: v.body, offer: v.offer ? '[Offer]' : null }
+    },
+    render: () =>
+      outreachPreview({ kind: 'prospect', prospect: SAMPLE_PROSPECT, shortlist: stage === 1 ? SAMPLE_SHORTLIST : null }, stage, c.key, variant),
   }
 }
 
@@ -154,7 +172,7 @@ const STAGES = Array.from({ length: OUTREACH_STAGES }, (_, i) => i + 1)
 export const TEMPLATE_REGISTRY: readonly RegisteredTemplate[] = [
   ...RECOVERY_SEGMENT_PRIORITY.flatMap((segment) => ([1, 2] as const).map((stage) => recoveryEntry(segment, stage))),
   ...Object.keys(CATEGORY_LABELS).flatMap((category) => STAGES.map((stage) => leadEntry(category, stage))),
-  ...STAGES.map(prospectEntry),
+  ...PROSPECT_CAMPAIGNS.flatMap((c) => STAGES.flatMap((stage) => VARIANTS.map((v) => campaignEntry(c, stage, v)))),
 ]
 
 export const templateByKey = (key: string) => TEMPLATE_REGISTRY.find((t) => t.key === key) ?? null

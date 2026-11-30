@@ -1,6 +1,7 @@
 // Outbound email templates, shared by the Node scripts (scripts/outbound-dry-run.mjs,
 // scripts/outbound-live-send.mjs) and the outreach-sequences edge function
-// (_shared/outreach-sequences.ts). No imports at all, so both Node and Deno load it.
+// (_shared/outreach-sequences.ts). Its only import is ./campaigns.ts (erasable TypeScript,
+// which Node 22.18+ and Deno both load), so both runtimes load this file.
 //
 // Institutional stage 1 is the original reviewed copy from persona-campaign-copy.md
 // (moved here unchanged from outbound-dry-run.mjs). Whether a template may be sent is not
@@ -8,6 +9,8 @@
 // template_approvals table holds approvals per hash (approve in /admin/email-approvals).
 // The follow-up and job-seeker copy never names jobs or employers (beyond the prospect's
 // own shortlist), quotes prices or promises sponsorship.
+
+import { assignVariant, campaignByKey, isVariant, variantCopy } from './campaigns.ts';
 
 export const PARTNER_PAGE_BASE = 'https://job-hopper.io';
 const PARTNER_PAGE_PATHS = {
@@ -247,9 +250,13 @@ export const outreachSequenceKey = (campaign) => `outreach_${campaign}`;
 /** email_events.campaign and utm_campaign for one outreach email. */
 export const outreachCampaign = (campaign, stage) => `outreach_${campaign}_s${stage}`;
 /** email_events.template_key (and template_approvals.template_key) for one outreach stage:
- * outreach_<lead category>_s<n> or outreach_prospect_s<n>. who is { kind, lead? }. */
-export const outreachTemplateKey = (who, stage) =>
-  `outreach_${who.kind === 'lead' ? who.lead.category : 'prospect'}_s${stage}`;
+ * outreach_<lead category>_s<n> for leads, outreach_<campaign key>_s<n>_<a|b> for
+ * prospects (one template per A/B variant). who is { kind, lead? }. */
+export const outreachTemplateKey = (who, stage, campaign, variant) =>
+  who.kind === 'lead' ? `outreach_${who.lead.category}_s${stage}` : `outreach_${campaign}_s${stage}_${variant}`;
+
+/** A prospect's variant: the one stored on their stage-1 row, else the deterministic one. */
+export const prospectVariant = (stored, prospectId, campaign) => (isVariant(stored) ? stored : assignVariant(prospectId, campaign));
 
 // Institutional stages 2-4 per category.
 //   2: the pain point   3: personal help   4: final follow-up
@@ -378,64 +385,10 @@ Job-Hopper`,
   },
 };
 
-// Job-seeker prospects, all four stages. Stage 1 is the Day 3
-// shortlist email: 3-5 verified jobs inline plus the /s/:token page link ([Jobs] and
-// [Shortlist] are filled by renderOutreach from the prospect's ready shortlist). It names
-// only jobs on that shortlist, makes no sponsorship claim and quotes no prices.
-// [Role] falls back to "your next role".
-export const PROSPECT_STAGES = {
-  1: {
-    subject: 'A shortlist of [Role] jobs for you',
-    body: `Hi [Name],
-
-I put together a short list of [Role] jobs that match what you're looking for:
-
-[Jobs]
-
-We checked that each one still looked open when we made the list, but jobs can close at
-any time. See why each one fits, and apply, here: [Shortlist]
-
-The list stays up for 14 days.
-
-[Your Name]
-Job-Hopper`,
-  },
-  2: {
-    subject: 'Less time searching job boards',
-    body: `Hi [Name],
-
-Searching job boards one at a time takes hours, and most listings don't tell you whether
-the employer has ever sponsored a visa. Job-Hopper brings matching roles to you and shows
-that history for each employer.
-
-Take a look: [Link]
-
-[Your Name]
-Job-Hopper`,
-  },
-  3: {
-    subject: 'Can we help with your search?',
-    body: `Hi [Name],
-
-If you tell us what you're looking for (the role, the location, whether you'll need
-sponsorship), someone on our team will reply personally and point you in the right
-direction. Just reply to this email.
-
-[Your Name]
-Job-Hopper`,
-  },
-  4: {
-    subject: 'Last note from Job-Hopper',
-    body: `Hi [Name],
-
-This is my last email. If you want to try Job-Hopper later, your link is here: [Link]
-
-Good luck with your search.
-
-[Your Name]
-Job-Hopper`,
-  },
-};
+// Job-seeker prospect copy lives per campaign in ./campaigns.ts (4 stages, two subject
+// variants each). Stage 1 is the Day 3 shortlist email: 3-5 verified jobs inline plus the
+// /s/:token page link ([Jobs] and [Shortlist] are filled by renderOutreach from the
+// prospect's ready shortlist). It names only jobs on that shortlist.
 
 const PROSPECT_FROM_NAME = 'Job-Hopper';
 
@@ -467,12 +420,19 @@ export function prospectSignupUrl(campaign) {
   return `${PARTNER_PAGE_BASE}/register?${utmQuery(campaign)}`;
 }
 
+/** [Role] -> the role, or dropped with its trailing space when unknown. */
+const fillRole = (text, role) => text.replace(/\[Role\] ?/g, role ? `${role} ` : '');
+
 /**
  * One outreach email (without the footer, which the sender appends). subject is
- * { kind: 'lead', lead } or { kind: 'prospect', prospect }; campaign is the base tag.
- * Returns { subject, body, html, unfilled, fromName, replyTo, templateKey }.
+ * { kind: 'lead', lead } or { kind: 'prospect', prospect, shortlist? }. campaign is the
+ * sequence's campaign (outreach_<campaign>): a free tag for leads, a campaigns.ts key for
+ * prospects. variant ('a'|'b') picks the prospect subject line; offer is the campaign's
+ * growth_settings offer line, used only by its offerVariant.
+ * Returns { subject, body, html, unfilled, fromName, replyTo, templateKey, variant }.
+ * @param {{ subject: any, stage: number, campaign: string, senderName: string, variant?: string | null, offer?: string | null }} args
  */
-export function renderOutreach({ subject: who, stage, campaign, senderName }) {
+export function renderOutreach({ subject: who, stage, campaign, senderName, variant = null, offer = null }) {
   const tag = outreachCampaign(campaign, stage);
   if (who.kind === 'lead') {
     const { category } = who.lead;
@@ -484,10 +444,13 @@ export function renderOutreach({ subject: who, stage, campaign, senderName }) {
       fromName: fromNameForCategory(category),
       replyTo: replyToForCategory(category),
       templateKey: outreachTemplateKey(who, stage),
+      variant: null,
     };
   }
-  const template = PROSPECT_STAGES[stage];
-  if (!template) throw new Error(`No outreach template for prospect stage ${stage}`);
+  const c = campaignByKey(campaign);
+  if (!c?.copy) throw new Error(`No prospect campaign "${campaign}"`);
+  if (!isVariant(variant)) throw new Error('Prospect outreach needs variant a or b');
+  const copy = variantCopy(c, stage, variant);
   const role = typeof who.prospect.target_job_title === 'string' && who.prospect.target_job_title.trim()
     ? who.prospect.target_job_title.trim()
     : null;
@@ -503,13 +466,9 @@ export function renderOutreach({ subject: who, stage, campaign, senderName }) {
     replacements['[Jobs]'] = shortlistJobLines(who.shortlist.jobs);
     replacements['[Shortlist]'] = shortlistPageUrl(who.shortlist.token, tag);
   }
-  const filled = renderWith(
-    {
-      subject: role ? template.subject.replace('[Role]', role) : template.subject.replace('[Role] jobs', 'jobs').replace('Your [Role] search', 'Your job search'),
-      body: template.body.replace('[Role] jobs', role ? `${role} jobs` : 'jobs').replace('[Role] work', role ? `${role} work` : 'your next role'),
-    },
-    replacements,
-  );
+  let body = fillRole(copy.body, role);
+  if (copy.offer && typeof offer === 'string' && offer.trim()) body = body.replace('\n\n[Your Name]', `\n\n${plain(offer)}\n\n[Your Name]`);
+  const filled = renderWith({ subject: fillRole(copy.subject, role), body }, replacements);
   const url = stage === 1 ? replacements['[Shortlist]'] : link;
   const anchor = stage === 1 ? 'See your shortlist' : url;
   return {
@@ -519,7 +478,8 @@ export function renderOutreach({ subject: who, stage, campaign, senderName }) {
     // ponytail: job seekers reply to the general partnerships inbox (routed into
     // reply-ingest) until a job-seeker inbox exists.
     replyTo: REPLY_TO_DEFAULT,
-    templateKey: outreachTemplateKey(who, stage),
+    templateKey: outreachTemplateKey(who, stage, campaign, variant),
+    variant,
   };
 }
 

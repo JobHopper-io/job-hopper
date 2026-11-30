@@ -19,9 +19,14 @@
  *   - at most maxSends per run (growth_settings.outreach_max_per_run), oldest due first
  *   - skipped (not stopped) while the stage's template has no approval for its current
  *     wording (template_not_approved); the row stays due and goes out once approved
+ *   - prospects: the campaign is the sequence's (outreach_<campaign key>, campaigns.ts);
+ *     the A/B variant is the one on the stage-1 row (deterministic fallback) for every
+ *     stage, and an unapproved variant holds the send, it never switches variant. A
+ *     locked campaign's sends are held (campaign_locked); nobody should be enrolled in one.
  */
 import { maskEmail } from './admin-prospects.ts'
-import { OUTREACH_STAGE_OFFSETS_DAYS, OUTREACH_STAGES, outreachCampaign, outreachTemplateKey } from './outbound-templates.mjs'
+import { campaignByKey, type Variant } from './campaigns.ts'
+import { OUTREACH_STAGE_OFFSETS_DAYS, OUTREACH_STAGES, outreachCampaign, outreachTemplateKey, prospectVariant } from './outbound-templates.mjs'
 
 const DAY_MS = 86_400_000
 export const OUTREACH_GAP_DAYS = 2
@@ -55,6 +60,8 @@ export interface OutreachRow {
   claimed_at: string | null
   stop_reason: string | null
   created_at: string
+  /** A/B variant; set on a prospect's stage-1 row at enrollment. */
+  variant?: string | null
 }
 
 export interface OutreachSequence {
@@ -82,7 +89,7 @@ export interface OutreachState {
 export type OutreachStopReason = 'paid' | 'signed_up' | 'reply' | 'complained' | 'bounced' | 'unsubscribed' | 'manual_pause' | 'no_consent'
 export type OutreachSkipReason =
   | 'stopped' | 'complete' | 'in_flight' | 'not_due' | 'rate_limited_2d' | 'recent_recovery'
-  | 'missing_email' | 'already_claimed' | 'run_limit' | 'template_not_approved'
+  | 'missing_email' | 'already_claimed' | 'run_limit' | 'template_not_approved' | 'campaign_locked'
 
 export const campaignOf = (sequenceKey: string) => sequenceKey.replace(/^outreach_/, '')
 export const subjectEmail = (s: OutreachSubject) => (s.kind === 'lead' ? s.lead.contact_email : s.prospect.email_normalized)
@@ -139,7 +146,7 @@ export interface OutreachDeps {
   stopSequence(subject: OutreachSubject, sequenceKey: string, reason: OutreachStopReason): Promise<void>
   /** After stage 1: lead/prospect status 'new' -> 'contacted'. */
   markContacted(subject: OutreachSubject, campaign: string): Promise<void>
-  send(subject: OutreachSubject, stage: number, campaign: string): Promise<{ success: boolean; emailEventId: string | null; error?: string }>
+  send(subject: OutreachSubject, stage: number, campaign: string, variant: Variant | null): Promise<{ success: boolean; emailEventId: string | null; error?: string }>
 }
 
 export interface PlannedOutreach {
@@ -149,6 +156,14 @@ export interface PlannedOutreach {
   emailMasked: string | null
   stage: number
   campaign: string
+  variant: Variant | null
+}
+
+/** A prospect sequence's variant (stage-1 row, else deterministic); null for leads. */
+export function sequenceVariant(seq: OutreachSequence): Variant | null {
+  if (seq.subject.kind === 'lead') return null
+  const stored = seq.rows.find((r) => r.sequence_stage === 1)?.variant ?? null
+  return prospectVariant(stored, seq.subject.id, campaignOf(seq.sequenceKey))
 }
 
 export interface OutreachRunResult {
@@ -189,6 +204,11 @@ export async function runOutreach(opts: { mode: 'preview' | 'send'; maxSends: nu
     }
     const { subject } = d.seq
     const campaign = campaignOf(d.seq.sequenceKey)
+    if (subject.kind === 'prospect' && campaignByKey(campaign)?.locked) {
+      bump(result.skipped, 'campaign_locked')
+      continue
+    }
+    const variant = sequenceVariant(d.seq)
     const block = outreachBlock(await deps.sendState(subject, d.startedAt), nowMs)
     if (block && 'stop' in block) {
       if (opts.mode === 'send') await deps.stopSequence(subject, d.seq.sequenceKey, block.stop)
@@ -200,7 +220,7 @@ export async function runOutreach(opts: { mode: 'preview' | 'send'; maxSends: nu
       continue
     }
     // Unapproved wording: leave the row due (not claimed, not stopped) for a later run.
-    if (!approved.has(outreachTemplateKey(subject, d.stage))) {
+    if (!approved.has(outreachTemplateKey(subject, d.stage, campaign, variant))) {
       bump(result.skipped, 'template_not_approved')
       continue
     }
@@ -211,6 +231,7 @@ export async function runOutreach(opts: { mode: 'preview' | 'send'; maxSends: nu
       emailMasked: maskEmail(subjectEmail(subject)),
       stage: d.stage,
       campaign: outreachCampaign(campaign, d.stage),
+      variant,
     }
     if (opts.mode === 'preview') {
       result.planned.push(planned)
@@ -223,7 +244,7 @@ export async function runOutreach(opts: { mode: 'preview' | 'send'; maxSends: nu
     }
     attempts += 1
     result.planned.push(planned)
-    const sent = await deps.send(subject, d.stage, campaign).catch((err) => ({
+    const sent = await deps.send(subject, d.stage, campaign, variant).catch((err) => ({
       success: false,
       emailEventId: null,
       error: err instanceof Error ? err.message : String(err),

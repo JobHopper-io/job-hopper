@@ -8,7 +8,8 @@ import {
   TEMPLATE_REGISTRY,
   templateByKey,
 } from '../email-template-registry.ts'
-import { GENERIC_TEMPLATES, LEAD_FOLLOWUPS, PROSPECT_STAGES } from '../outbound-templates.mjs'
+import { campaignByKey } from '../campaigns.ts'
+import { GENERIC_TEMPLATES, LEAD_FOLLOWUPS } from '../outbound-templates.mjs'
 import { type OutreachDeps, type OutreachRow, type OutreachSubject, runOutreach } from '../outreach-sequences.ts'
 import { type RecoveryDeps, runRecovery, type SendState, type SequenceRow } from '../recovery-sequences.ts'
 import { candidate, NOW } from './recovery-fixtures.ts'
@@ -31,14 +32,19 @@ async function withEdited(target: Record<string, unknown>, field: string, value:
 
 // --- registry ---
 
-Deno.test('registry: every recovery, institutional and job-seeker template, keyed like email_events.template_key', () => {
+Deno.test('registry: every recovery, institutional and campaign template (per variant), keyed like email_events.template_key', () => {
   const keys = TEMPLATE_REGISTRY.map((t) => t.key)
-  assertEquals(keys.length, 32)
+  assertEquals(keys.length, 16 + 12 + 7 * 4 * 2)
   assertEquals(new Set(keys).size, keys.length)
   assertEquals(keys.filter((k) => k.startsWith('recovery_')).length, 16)
-  for (const c of ['university', 'employer', 'career_partner', 'prospect']) {
+  for (const c of ['university', 'employer', 'career_partner']) {
     assertEquals(keys.filter((k) => k.startsWith(`outreach_${c}_s`)).sort(), [1, 2, 3, 4].map((s) => `outreach_${c}_s${s}`))
   }
+  const campaigns = ['international_career_search', 'graduate_launchpad', 'career_restart', 'remote_career_access', 'find_your_next_job', 'resume_reality_check', 'interview_accelerator']
+  for (const c of campaigns) {
+    assertEquals(keys.filter((k) => k.startsWith(`outreach_${c}_s`)).sort(), [1, 2, 3, 4].flatMap((s) => [`outreach_${c}_s${s}_a`, `outreach_${c}_s${s}_b`]))
+  }
+  assertEquals(TEMPLATE_REGISTRY.filter((t) => t.locked).length, 16, 'both locked campaigns registered')
 })
 
 Deno.test('registry: every template renders subject, HTML and text with sample data, no placeholders left', () => {
@@ -74,7 +80,8 @@ Deno.test('approval counts only for the current hash', async () => {
 Deno.test('changed wording drops an approved template back to unapproved (subject, body, or a variant)', async () => {
   const cases: [string, Record<string, unknown>, string][] = [
     ['outreach_university_s2', LEAD_FOLLOWUPS.university[2], 'subject'],
-    ['outreach_prospect_s3', PROSPECT_STAGES[3], 'body'],
+    ['outreach_graduate_launchpad_s3_b', campaignByKey('graduate_launchpad')!.copy![3] as unknown as Record<string, unknown>, 'body'],
+    ['outreach_career_restart_s1_a', campaignByKey('career_restart')!.copy![1] as unknown as Record<string, unknown>, 'intro'],
     // the generic merged-contact copy is a variant of institutional stage 1
     ['outreach_university_s1', GENERIC_TEMPLATES.university, 'body'],
   ]
@@ -105,7 +112,7 @@ Deno.test('recovery hash covers the optional wording (role, offer, search counts
 Deno.test('seeded legacy approvals: exactly recovery s1 and institutional s1, at their current hashes', async () => {
   const sql = await Deno.readTextFile(new URL('../../../migrations/20261130130000_template_approvals.sql', import.meta.url))
   const seeded = [...sql.matchAll(/\('([a-z0-9_]+)', '([0-9a-f]{64})', '([^']*)'\)/g)].map((m) => ({ key: m[1], hash: m[2], note: m[3] }))
-  const expected = TEMPLATE_REGISTRY.filter((t) => t.stage === 1 && t.sequence !== 'outreach_prospect').map((t) => t.key)
+  const expected = TEMPLATE_REGISTRY.filter((t) => t.stage === 1 && t.variant === null).map((t) => t.key)
   assertEquals(seeded.map((s) => s.key).sort(), expected.sort())
   for (const s of seeded) {
     assertEquals(s.note, 'legacy, already live')
@@ -113,7 +120,7 @@ Deno.test('seeded legacy approvals: exactly recovery s1 and institutional s1, at
   }
   const approved = await approvedKeys(seeded.map((s) => approval(s.key, s.hash, { approved_by: null })))
   assertEquals([...approved].sort(), expected.sort())
-  for (const k of ['recovery_cancelled_s2', 'outreach_university_s2', 'outreach_prospect_s1']) assertEquals(approved.has(k), false, k)
+  for (const k of ['recovery_cancelled_s2', 'outreach_university_s2', 'outreach_find_your_next_job_s1_a']) assertEquals(approved.has(k), false, k)
 })
 
 // --- runners hold unapproved templates without stopping the sequence ---
@@ -173,7 +180,7 @@ const PROSPECT: OutreachSubject = { kind: 'prospect', id: 'p1', prospect: { emai
 function outreachDeps(approved: Set<string>, subjects: OutreachSubject[]) {
   const T = NOW.toISOString()
   const rows = subjects.map((subject, i): OutreachRow & { subject: OutreachSubject } => ({
-    id: `o${i}`, sequence_key: 'outreach_nov', sequence_stage: 1, scheduled_date: T, sent_date: null, claimed_at: null, stop_reason: null, created_at: T, subject,
+    id: `o${i}`, sequence_key: subject.kind === 'lead' ? 'outreach_nov' : 'outreach_find_your_next_job', variant: subject.kind === 'lead' ? null : 'b', sequence_stage: 1, scheduled_date: T, sent_date: null, claimed_at: null, stop_reason: null, created_at: T, subject,
   }))
   const sent: string[] = []
   const stops: string[] = []
@@ -190,7 +197,7 @@ function outreachDeps(approved: Set<string>, subjects: OutreachSubject[]) {
     scheduleStage: () => Promise.resolve(),
     stopSequence: (_s, _k, reason) => (stops.push(reason), Promise.resolve()),
     markContacted: () => Promise.resolve(),
-    send: (s, stage) => (sent.push(`${s.kind}_s${stage}`), Promise.resolve({ success: true, emailEventId: 'ev' })),
+    send: (s, stage, _campaign, variant) => (sent.push(`${s.kind}_s${stage}${variant ? `_${variant}` : ''}`), Promise.resolve({ success: true, emailEventId: 'ev' })),
   }
   return { deps, rows, sent, stops }
 }
@@ -210,9 +217,9 @@ Deno.test('outreach: unapproved templates are skipped without claiming or stoppi
   const prospectRow = h.rows.find((r) => r.subject.kind === 'prospect')!
   assertEquals([prospectRow.claimed_at, prospectRow.sent_date, prospectRow.stop_reason], [null, null, null], 'still due')
 
-  approved.add('outreach_prospect_s1')
+  approved.add('outreach_find_your_next_job_s1_b')
   await runOutreach({ mode: 'send', maxSends: 25, now: NOW }, h.deps)
-  assertEquals(h.sent, ['lead_s1', 'prospect_s1'])
+  assertEquals(h.sent, ['lead_s1', 'prospect_s1_b'])
 })
 
 // --- admin page backend ---
@@ -268,8 +275,9 @@ Deno.test('admin GET: every template with sample render and status', async () =>
   const byKey = Object.fromEntries(templates.map((t: { key: string }) => [t.key, t]))
   assertEquals(byKey.recovery_cancelled_s1.status, 'approved')
   assertEquals(byKey.recovery_cancelled_s2.status, 'changed')
-  assertEquals(byKey.outreach_prospect_s1.status, 'never_approved')
-  assert(byKey.outreach_prospect_s1.preview.html.includes('See your shortlist'))
+  assertEquals(byKey.outreach_find_your_next_job_s1_a.status, 'never_approved')
+  assert(byKey.outreach_find_your_next_job_s1_a.preview.html.includes('See your shortlist'))
+  assertEquals([byKey.outreach_find_your_next_job_s1_b.variant, byKey.outreach_interview_accelerator_s2_a.locked], ['b', true])
 })
 
 Deno.test('admin or super_admin approves the current hash with approver and note; a stale hash is a 409', async () => {
