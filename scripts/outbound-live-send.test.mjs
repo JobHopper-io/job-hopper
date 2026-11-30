@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { assignVariant } from '../supabase/functions/_shared/campaigns.ts';
 import { blockedEventRow, enrollmentRows, isEmailSuppressed, pickProspectsWithShortlist, logBlockedOnce, logOutboundEvent, outboundEventRow, pickLeadsToEnroll } from './outbound-live-send.mjs';
 
 function fakeSupabase(response) {
@@ -75,11 +76,16 @@ test('pickLeadsToEnroll: exclusion (case-insensitive), already enrolled, one lea
   assert.equal(skipped[0].with, 'State University');
 });
 
-test('enrollmentRows: one stage-1 row per lead/prospect, due now, keyed by campaign', () => {
+test('enrollmentRows: leads in the --campaign sequence; each prospect in its campaign with its variant', () => {
   const now = new Date('2026-11-25T09:00:00Z');
-  assert.deepEqual(enrollmentRows({ leadIds: ['l1'], prospectIds: ['p1'] }, 'nov-2026', now), [
+  const rows = enrollmentRows({
+    leadIds: ['l1'],
+    prospects: [{ id: 'p1', segments: ['recent_graduate'], needs_sponsorship: true }, { id: 'p2', segments: ['remote_seeker'], needs_sponsorship: null }],
+  }, 'nov-2026', now);
+  assert.deepEqual(rows, [
     { sequence_key: 'outreach_nov-2026', sequence_stage: 1, scheduled_date: '2026-11-25T09:00:00.000Z', institutional_lead_id: 'l1' },
-    { sequence_key: 'outreach_nov-2026', sequence_stage: 1, scheduled_date: '2026-11-25T09:00:00.000Z', prospect_id: 'p1' },
+    { sequence_key: 'outreach_international_career_search', sequence_stage: 1, scheduled_date: '2026-11-25T09:00:00.000Z', prospect_id: 'p1', variant: assignVariant('p1', 'international_career_search') },
+    { sequence_key: 'outreach_remote_career_access', sequence_stage: 1, scheduled_date: '2026-11-25T09:00:00.000Z', prospect_id: 'p2', variant: assignVariant('p2', 'remote_career_access') },
   ]);
 });
 
