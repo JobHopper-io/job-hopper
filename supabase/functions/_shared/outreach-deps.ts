@@ -5,7 +5,8 @@
  */
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.57.4'
 import { sendEmail } from './email.ts'
-import { outreachCampaign, renderOutreach } from './outbound-templates.mjs'
+import { outreachCampaign, outreachFooter, renderOutreach } from './outbound-templates.mjs'
+import { loadApprovedTemplateKeys } from './email-template-registry.ts'
 import { getFooterLinksForProfile } from './unsubscribe-token.ts'
 import type { OutreachDeps, OutreachRow, OutreachSequence, OutreachState, OutreachSubject } from './outreach-sequences.ts'
 import { claimScheduledRow, markSent, type SequenceSubject, stopSequence, unclaimRow } from './sequence-store.ts'
@@ -19,20 +20,6 @@ export async function loadOutreachSettings(db: SupabaseClient): Promise<Outreach
   const { data, error } = await db.from('growth_settings').select('outreach_auto_send, outreach_max_per_run').eq('id', 1).maybeSingle()
   if (error) throw new Error(`growth_settings: ${error.message}`)
   return (data as OutreachSettings | null) ?? { outreach_auto_send: false, outreach_max_per_run: 25 }
-}
-
-function escapeHtml(str: string): string {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
-}
-
-/** Same wording and markup as scripts/outbound-unsubscribe.mjs renderFooter (a test keeps
- * them equal); the scripts/ file isn't importable from a deployed edge function. */
-export function outreachFooter(unsubscribeUrl: string, postalAddress: string): { text: string; html: string } {
-  return {
-    text: `\n\n--\nJob-Hopper, ${postalAddress}\nDon't want emails like this? Unsubscribe: ${unsubscribeUrl}`,
-    html: `\n<p style="margin:2em 0 0;font-size:12px;color:#6b7280;">Job-Hopper, ${escapeHtml(postalAddress)}<br>` +
-      `Don't want emails like this? <a href="${escapeHtml(unsubscribeUrl)}">Unsubscribe</a></p>`,
-  }
 }
 
 /** A prospect's newest shortlist that can be sent: status ready and not expired. */
@@ -84,6 +71,8 @@ export function groupSequences(rows: Joined[]): OutreachSequence[] {
 
 export function createOutreachDeps(db: SupabaseClient, env: { get(name: string): string | undefined }): OutreachDeps {
   return {
+    approvedTemplates: () => loadApprovedTemplateKeys(db),
+
     async loadSequences() {
       // ponytail: loads every outreach row; filter to open sequences in SQL once there are thousands.
       const rows: Joined[] = []
@@ -169,7 +158,7 @@ export function createOutreachDeps(db: SupabaseClient, env: { get(name: string):
         sequenceStage: stage,
         institutionalLeadId: subject.kind === 'lead' ? subject.id : null,
         prospectId: subject.kind === 'prospect' ? subject.id : null,
-        payload: { sequence_key: `outreach_${campaign}`, stage, draft_copy: email.draft },
+        payload: { sequence_key: `outreach_${campaign}`, stage },
         supabase: db,
       })
       return { success: result.success, emailEventId: result.emailEventId, error: result.error }

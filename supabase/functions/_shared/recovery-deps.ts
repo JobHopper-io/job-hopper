@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.57.4'
 import { sendEmail } from './email.ts'
+import { loadApprovedTemplateKeys } from './email-template-registry.ts'
 import { getFooterLinksForProfile } from './unsubscribe-token.ts'
 import type { RecoveryCandidate } from './revenue-recovery-segments.ts'
 import { type RecoveryDeps, recoverySendOptions, type SendState, type SequenceRow } from './recovery-sequences.ts'
@@ -29,6 +30,8 @@ export async function loadGrowthSettings(db: SupabaseClient): Promise<GrowthSett
 
 export function createRecoveryDeps(db: SupabaseClient, settings: GrowthSettings): RecoveryDeps {
   return {
+    approvedTemplates: () => loadApprovedTemplateKeys(db),
+
     async loadCandidates() {
       const out: RecoveryCandidate[] = []
       for (let from = 0; ; from += 1000) {

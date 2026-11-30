@@ -12,6 +12,7 @@ import {
 } from '../recovery-sequences.ts'
 import type { RecoveryCandidate } from '../revenue-recovery-segments.ts'
 import { candidate } from './recovery-fixtures.ts'
+import { TEMPLATE_REGISTRY } from '../email-template-registry.ts'
 
 const NOW = new Date('2026-11-24T12:00:00Z')
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString()
@@ -69,12 +70,14 @@ Deno.test('blockReason: every stop reason, in order', () => {
 
 // --- runner with fakes ---
 
-function harness(opts: { candidates?: RecoveryCandidate[]; rows?: SequenceRow[]; state?: (id: string) => SendState; sendFails?: boolean } = {}) {
+function harness(opts: { candidates?: RecoveryCandidate[]; rows?: SequenceRow[]; state?: (id: string) => SendState; sendFails?: boolean; approved?: Set<string> } = {}) {
   const rows = [...(opts.rows ?? [])]
   const sent: { profileId: string; segment: string; stage: number }[] = []
   const stops: { profileId: string; key: string; reason: string }[] = []
   const stateCalls: string[] = []
+  const approved = opts.approved ?? new Set(TEMPLATE_REGISTRY.map((t) => t.key))
   const deps: RecoveryDeps = {
+    approvedTemplates: () => Promise.resolve(approved),
     loadCandidates: () => Promise.resolve(opts.candidates ?? []),
     loadSequences: () => Promise.resolve(rows.map((r) => ({ ...r }))),
     sendState: (id) => (stateCalls.push(id), Promise.resolve(opts.state?.(id) ?? OK)),
@@ -97,7 +100,7 @@ function harness(opts: { candidates?: RecoveryCandidate[]; rows?: SequenceRow[];
       return Promise.resolve({ success: true, emailEventId: `ev-${c.profile_id}` })
     },
   }
-  return { deps, rows, sent, stops, stateCalls }
+  return { deps, rows, sent, stops, stateCalls, approved }
 }
 
 const cancelled = (id: string) => candidate({ profile_id: id, email: `${id}@example.com`, has_canceled_sub: true })

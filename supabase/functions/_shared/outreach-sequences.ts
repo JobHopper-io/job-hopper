@@ -17,9 +17,11 @@
  *     unsubscribed, was suppressed by hand, or no longer passes exclusion_lists (leads) /
  *     prospect_send_eligibility (prospects)
  *   - at most maxSends per run (growth_settings.outreach_max_per_run), oldest due first
+ *   - skipped (not stopped) while the stage's template has no approval for its current
+ *     wording (template_not_approved); the row stays due and goes out once approved
  */
 import { maskEmail } from './admin-prospects.ts'
-import { OUTREACH_STAGE_OFFSETS_DAYS, OUTREACH_STAGES, outreachCampaign } from './outbound-templates.mjs'
+import { OUTREACH_STAGE_OFFSETS_DAYS, OUTREACH_STAGES, outreachCampaign, outreachTemplateKey } from './outbound-templates.mjs'
 
 const DAY_MS = 86_400_000
 export const OUTREACH_GAP_DAYS = 2
@@ -80,7 +82,7 @@ export interface OutreachState {
 export type OutreachStopReason = 'paid' | 'signed_up' | 'reply' | 'complained' | 'bounced' | 'unsubscribed' | 'manual_pause' | 'no_consent'
 export type OutreachSkipReason =
   | 'stopped' | 'complete' | 'in_flight' | 'not_due' | 'rate_limited_2d' | 'recent_recovery'
-  | 'missing_email' | 'already_claimed' | 'run_limit'
+  | 'missing_email' | 'already_claimed' | 'run_limit' | 'template_not_approved'
 
 export const campaignOf = (sequenceKey: string) => sequenceKey.replace(/^outreach_/, '')
 export const subjectEmail = (s: OutreachSubject) => (s.kind === 'lead' ? s.lead.contact_email : s.prospect.email_normalized)
@@ -125,6 +127,8 @@ export function nextStageDue(stage1SentAt: string, nextStage: number): string {
 }
 
 export interface OutreachDeps {
+  /** Template keys approved for their current wording (email-template-registry.ts). */
+  approvedTemplates(): Promise<ReadonlySet<string>>
   loadSequences(): Promise<OutreachSequence[]>
   sendState(subject: OutreachSubject, since: string): Promise<OutreachState>
   /** Atomic: false if another run claimed (or sent, or stopped) the row first. */
@@ -166,7 +170,7 @@ const nameOf = (s: OutreachSubject) => (s.kind === 'lead' ? s.lead.organization_
  */
 export async function runOutreach(opts: { mode: 'preview' | 'send'; maxSends: number; now: Date }, deps: OutreachDeps): Promise<OutreachRunResult> {
   const nowMs = opts.now.getTime()
-  const sequences = await deps.loadSequences()
+  const [sequences, approved] = await Promise.all([deps.loadSequences(), deps.approvedTemplates()])
   const result: OutreachRunResult = { mode: opts.mode, sequences: sequences.length, planned: [], sent: 0, failed: 0, skipped: {}, stopped: {} }
 
   const due: { seq: OutreachSequence; row: OutreachRow; stage: number; startedAt: string }[] = []
@@ -193,6 +197,11 @@ export async function runOutreach(opts: { mode: 'preview' | 'send'; maxSends: nu
     }
     if (block) {
       bump(result.skipped, block.skip)
+      continue
+    }
+    // Unapproved wording: leave the row due (not claimed, not stopped) for a later run.
+    if (!approved.has(outreachTemplateKey(subject, d.stage))) {
+      bump(result.skipped, 'template_not_approved')
       continue
     }
     const planned: PlannedOutreach = {

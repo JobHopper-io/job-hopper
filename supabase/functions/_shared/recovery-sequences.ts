@@ -17,6 +17,8 @@
  *   - at most maxSends per run (growth_settings.recovery_max_sends_per_run)
  *   - skipped (not stopped) while an outreach email went to the same address in the
  *     last 2 days (recovery_send_state.recent_outreach)
+ *   - skipped (not stopped) while the segment/stage template has no approval for its
+ *     current wording (template_not_approved); it goes out on a run after it's approved
  */
 import { maskEmail } from './admin-prospects.ts'
 import type { SendEmailOptions } from './email.ts'
@@ -34,7 +36,7 @@ export const RATE_LIMIT_DAYS = 7
 export const STAGE_2_DELAY_DAYS = 5
 
 export type StopReason = 'paid' | 'unsubscribed' | 'no_consent' | 'bounced' | 'complained' | 'manual_pause'
-export type SkipReason = 'rate_limited_7d' | 'stopped' | 'in_flight' | 'complete' | 'waiting_stage_2' | 'past_due' | 'profile_missing' | 'already_claimed' | 'run_limit' | 'recent_outreach' | StopReason
+export type SkipReason = 'rate_limited_7d' | 'stopped' | 'in_flight' | 'complete' | 'waiting_stage_2' | 'past_due' | 'profile_missing' | 'already_claimed' | 'run_limit' | 'recent_outreach' | 'template_not_approved' | StopReason
 
 /** A followup_sequences row (recovery sequences only). */
 export interface SequenceRow {
@@ -147,6 +149,8 @@ export interface PlannedSend {
 }
 
 export interface RecoveryDeps {
+  /** Template keys approved for their current wording (email-template-registry.ts). */
+  approvedTemplates(): Promise<ReadonlySet<string>>
   loadCandidates(): Promise<RecoveryCandidate[]>
   /** followup_sequences rows whose sequence_key starts with 'recovery_'. */
   loadSequences(): Promise<SequenceRow[]>
@@ -186,7 +190,7 @@ export async function runRecovery(
 ): Promise<RecoveryRunResult> {
   const nowMs = opts.now.getTime()
   const result: RecoveryRunResult = { mode: opts.mode, candidates: 0, bySegment: {}, planned: [], sent: 0, failed: 0, skipped: {}, stopped: {} }
-  const [candidates, sequences] = await Promise.all([deps.loadCandidates(), deps.loadSequences()])
+  const [candidates, sequences, approved] = await Promise.all([deps.loadCandidates(), deps.loadSequences(), deps.approvedTemplates()])
   result.candidates = candidates.length
 
   const rowsByProfile = new Map<string, SequenceRow[]>()
@@ -240,7 +244,8 @@ export async function runRecovery(
     // Same state check as a send (read-only), so the preview only lists people who would
     // actually get an email: no consent, unsubscribed, suppressed etc. are counted as skips.
     for (const d of due) {
-      const reason = blockReason(await deps.sendState(d.candidate.profile_id))
+      const reason = blockReason(await deps.sendState(d.candidate.profile_id)) ??
+        (approved.has(recoveryCampaign(d.segment, d.stage)) ? null : 'template_not_approved')
       if (reason) {
         bump(result.skipped, reason)
         result.bySegment[d.segment]!.due -= 1
@@ -267,6 +272,12 @@ export async function runRecovery(
       } else {
         bump(result.skipped, reason)
       }
+      continue
+    }
+    // Unapproved wording: hold this send without touching the sequence.
+    if (!approved.has(recoveryCampaign(d.segment, d.stage))) {
+      result.bySegment[d.segment]!.due -= 1
+      bump(result.skipped, 'template_not_approved')
       continue
     }
     const rowId = await deps.claim(d.candidate.profile_id, key, d.stage, opts.now)
