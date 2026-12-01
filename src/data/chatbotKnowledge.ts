@@ -58,11 +58,11 @@ export const chatbotKnowledge = [
   // ---------- PLANS / TRIAL / BILLING ----------
   {
     q: "Is there a free plan?",
-    a: "No — there's no Free plan. Job-Hopper has two plans, Core ($29.99/month) and Premium ($49.99/month), and both start with a 14-day free trial. You add a card when you start, you aren't charged until the trial ends, and if you cancel before then you pay nothing. If your university provides Job-Hopper, you don't need to pick a plan at all."
+    a: "No — there's no Free plan. Job-Hopper has two plans, Core ($29.99/month) and Premium ($49.99/month), and both start with a 7-day free trial. You add a card when you start, you aren't charged until the trial ends, and if you cancel before then you pay nothing. If your university provides Job-Hopper, you don't need to pick a plan at all."
   },
   {
     q: "Is it worth paying if I'm only casually looking?",
-    a: "Use the 14-day free trial to decide. It's the full product, so you can see how relevant your matches are before you pay anything, and you can cancel before the trial ends without being charged. Core makes the most sense once you're actively applying and want your search running every day in the background."
+    a: "Use the 7-day free trial to decide. It's the full product, so you can see how relevant your matches are before you pay anything, and you can cancel before the trial ends without being charged. Core makes the most sense once you're actively applying and want your search running every day in the background."
   },
   {
     q: "What's the difference between Core and Premium?",
@@ -70,11 +70,11 @@ export const chatbotKnowledge = [
   },
   {
     q: "Do you offer discounts, annual plans, or a cheaper tier?",
-    a: "Yes — you can pay monthly, quarterly (10% off), or yearly (20% off) on both Core and Premium. There's no cheaper tier below Core, but both plans start with a 14-day free trial. We don't offer coupon codes through the chat."
+    a: "Yes — you can pay monthly, quarterly (10% off), or yearly (20% off) on both Core and Premium. There's no cheaper tier below Core, but both plans start with a 7-day free trial. We don't offer coupon codes through the chat."
   },
   {
     q: "If I start a plan and it's not for me, how easy is it to back out?",
-    a: "Cancel anytime from your billing settings — a couple of clicks. If you cancel during the 14-day trial you aren't charged. After that, you keep access until the end of the period you've paid for. Your account and data aren't deleted, but you'll need an active plan to use your dashboard again."
+    a: "Cancel anytime from your billing settings — a couple of clicks. If you cancel during the 7-day trial you aren't charged. After that, you keep access until the end of the period you've paid for. Your account and data aren't deleted, but you'll need an active plan to use your dashboard again."
   },
 
   // ---------- RESUME ADVICE / APPLICATION TRACKER ----------
@@ -98,7 +98,7 @@ export const chatbotKnowledge = [
   },
   {
     q: "Why was I charged? I thought I was on a free trial.",
-    a: "The 14-day free trial turns into a paid plan automatically when it ends unless you cancel before then. Beyond that, this is an account/billing-specific question — I can't look up your account details, but support can check your subscription status directly. Reach out at support@job-hopper.io and they'll sort it out."
+    a: "The 7-day free trial turns into a paid plan automatically when it ends unless you cancel before then. Beyond that, this is an account/billing-specific question — I can't look up your account details, but support can check your subscription status directly. Reach out at support@job-hopper.io and they'll sort it out."
   },
   {
     q: "How do I delete my account entirely?",

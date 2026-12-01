@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.57.4'
 import Stripe from 'npm:stripe@14.21.0'
 import { getStripeProductId } from '../_shared/stripe-products.ts'
 import { checkCustomerOwnership } from '../_shared/stripe-customer-ownership.ts'
+import { recordCheckoutStarted } from '../_shared/checkout-attempts.ts'
 import {
   cyclePeriodAmountCents,
   CYCLE_CONFIG,
@@ -22,7 +23,7 @@ const corsHeaders = {
 const defaultSiteUrl = Deno.env.get('SITE_URL') || 'http://localhost:5173'
 
 /** Standard trial for any base-plan checkout (Core or Premium). */
-const STANDARD_TRIAL_DAYS = 14
+const STANDARD_TRIAL_DAYS = 7
 
 serve(async (req) => {
   if (req.method === 'OPTIONS') {
@@ -211,6 +212,8 @@ serve(async (req) => {
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       payment_method_types: ['card'],
+      // Card is mandatory even for the free trial: billing starts automatically when it ends.
+      payment_method_collection: 'always',
       line_items: lineItems,
       mode: 'subscription',
       allow_promotion_codes: true,

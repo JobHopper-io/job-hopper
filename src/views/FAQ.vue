@@ -58,7 +58,7 @@ const faqs = [
   },
   {
     q: "How does the free trial work?",
-    a: "Core and Premium both start with a 14-day free trial. You add a card up front and aren't charged until the trial ends, so you can see the quality and relevance of your matches before you commit. Cancel anytime before the trial ends and you won't pay."
+    a: "Core and Premium both start with a 7-day free trial. You add a card up front and aren't charged until the trial ends, so you can see the quality and relevance of your matches before you commit. Cancel anytime before the trial ends and you won't pay."
   },
   {
     q: "Is Resume Advice included, or is it a paid add-on?",
@@ -78,11 +78,11 @@ const faqs = [
   },
   {
     q: "Which plan should I start with?",
-    a: "Most people start with Core—it runs the automation for you: unlimited daily matching, full insights, the application tracker, and hiring manager contact. Choose Premium if sponsorship likelihood is central to your search and you want the Real Sponsorship Score, Sponsor Watch, Apply Intelligence, and Ghost Listing Detector on top. Both start with a 14-day free trial, so you can try either before you're charged."
+    a: "Most people start with Core—it runs the automation for you: unlimited daily matching, full insights, the application tracker, and hiring manager contact. Choose Premium if sponsorship likelihood is central to your search and you want the Real Sponsorship Score, Sponsor Watch, Apply Intelligence, and Ghost Listing Detector on top. Both start with a 7-day free trial, so you can try either before you're charged."
   },
   {
     q: "Do I need a credit card to sign up?",
-    a: "Yes. Core and Premium both start with a 14-day free trial that requires a card, so billing can begin automatically when the trial ends. You won't be charged during the trial, and you can cancel anytime before it ends."
+    a: "Yes. Core and Premium both start with a 7-day free trial that requires a card, so billing can begin automatically when the trial ends. You won't be charged during the trial, and you can cancel anytime before it ends."
   },
   {
     q: "Can I cancel anytime?",
@@ -94,11 +94,11 @@ const faqs = [
   },
   {
     q: "Is Premium worth it?",
-    a: "If sponsorship likelihood matters a lot to your search, yes—Premium is built specifically for that. It layers a Real Sponsorship Score backed by actual filing data on top of everything Core already gives you, plus Sponsor Watch (alerts on employer filing activity), Apply Intelligence, and the Ghost Listing Detector. It also starts with a 14-day free trial, so you can see the difference before you commit."
+    a: "If sponsorship likelihood matters a lot to your search, yes—Premium is built specifically for that. It layers a Real Sponsorship Score backed by actual filing data on top of everything Core already gives you, plus Sponsor Watch (alerts on employer filing activity), Apply Intelligence, and the Ghost Listing Detector. It also starts with a 7-day free trial, so you can see the difference before you commit."
   },
   {
     q: "I'm not sure which plan is worth it yet—what should I do?",
-    a: "Start the 14-day free trial on Core. You add a card but aren't charged until it ends, and you can cancel anytime before then. Once you've seen a few matches with the full sponsorship badge, insights, and tracker running automatically, you'll know whether Core is enough or whether Premium's sponsorship intelligence is worth the step up."
+    a: "Start the 7-day free trial on Core. You add a card but aren't charged until it ends, and you can cancel anytime before then. Once you've seen a few matches with the full sponsorship badge, insights, and tracker running automatically, you'll know whether Core is enough or whether Premium's sponsorship intelligence is worth the step up."
   },
   {
     q: "What happens if I find a job?",
