@@ -241,13 +241,14 @@ for (const article of articles) {
 // tuned to win vague plan queries, so if it goes stale it is the answer users get.
 // Updated 2026-07-28: Premium shipped as purchasable 2026-07-22 (was waitlist-only
 // when this chunk was first written) — see KB-0038.
-// Updated 2026-11-10: Free plan removed, 14-day trial, quarterly/yearly billing — see KB-0008.
+// Updated 2026-11-10: Free plan removed, trial, quarterly/yearly billing — see KB-0008.
+// Updated 2026-12-01: standard trial is 7 days (create-checkout-session STANDARD_TRIAL_DAYS).
 entries.push({
   source_doc: SOURCE_DOC,
   title: 'Plans Overview (short)',
   content:
     'Job-Hopper has two plans, Core and Premium, and no Free plan. Core is $29.99 per month and Premium ' +
-    'is $49.99 per month; both start with a 14-day free trial (card required) and can be billed monthly, ' +
+    'is $49.99 per month; both start with a 7-day free trial (card required) and can be billed monthly, ' +
     'quarterly (10% off), or yearly (20% off). Premium adds Real Sponsorship Score, Sponsor Watch, and ' +
     "more hiring contacts. Students covered by their university don't pick a plan. Ask about any specific " +
     "plan for full details on what's included.",
