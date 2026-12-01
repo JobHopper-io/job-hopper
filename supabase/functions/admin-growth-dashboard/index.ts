@@ -317,6 +317,14 @@ serve(async (req) => {
     if (rrError) throw new Error(`Failed to load reverse_recruiting_funnel: ${rrError.message}`)
     const rr = (rrData ?? {}) as Partial<Record<'built' | 'ready' | 'too_few' | 'viewed' | 'clicked' | 'clicks' | 'signups', number>>
 
+    // Closed-job checks (migration 20261130120000); counted whether hide_closed_jobs is on or not.
+    const { data: cjData, error: cjError } = await supabaseAdminClient.rpc('closed_jobs_report')
+    if (cjError) throw new Error(`Failed to load closed_jobs_report: ${cjError.message}`)
+    const cj = (cjData ?? {}) as Partial<{
+      checked: number; open: number; confirming: number; unverified: number; closed: number
+      closed_by_host: Record<string, number>; would_hide_users: number; would_hide_matches: number; hide_closed_jobs: boolean
+    }>
+
     // Prospect review queue (/admin/prospects): reviewed = approved or rejected.
     const [{ count: prospectsReviewed, error: reviewedError }, { count: prospectsApproved, error: approvedError }] = await Promise.all([
       supabaseAdminClient.from('prospects').select('id', { count: 'exact', head: true }).neq('review_status', 'pending'),
@@ -411,6 +419,19 @@ serve(async (req) => {
           clicked: rr.clicked ?? 0,
           clicks: rr.clicks ?? 0,
           signups: rr.signups ?? 0,
+        },
+        closedJobs: {
+          checked: cj.checked ?? 0,
+          open: cj.open ?? 0,
+          confirming: cj.confirming ?? 0,
+          unverified: cj.unverified ?? 0,
+          closed: cj.closed ?? 0,
+          closedByHost: Object.entries(cj.closed_by_host ?? {})
+            .map(([host, count]) => ({ host, count }))
+            .sort((a, b) => b.count - a.count),
+          wouldHideUsers: cj.would_hide_users ?? 0,
+          wouldHideMatches: cj.would_hide_matches ?? 0,
+          hidingOn: cj.hide_closed_jobs ?? false,
         },
         cancellations: {
           // Portal feedback per canceled / scheduled-to-cancel B2C subscription; 'none' = no feedback.
