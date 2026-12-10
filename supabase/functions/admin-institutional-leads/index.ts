@@ -1,28 +1,37 @@
 // Admin-only backend for /admin/institutional-leads: list/filter/search the B2B
-// pipeline and manually override a lead's status. One file dispatched by `action`,
+// pipeline, move a lead between sales stages, and read per-stage counts. One file dispatched by `action`,
 // matching the admin-trial-grants convention, since both only ever serve their own page.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.57.4"
+import { type SponsorEvidence, sponsorEvidenceSummary } from "../_shared/sponsor-evidence.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 }
 
-// Plain text column, no DB enum (see docs/db-schema-summary.md) - 'new'/'contacted' are
-// set by the outbound scripts, 'bounced' by mailtrap-bounce-webhook. 'dead' is the only
-// status that only ever gets set here, by an admin.
-const VALID_STATUSES = new Set(["new", "contacted", "bounced", "dead"])
+// Stage and lost-reason values are checked again by set_institutional_lead_stage
+// (20261211120000_b2b_pipeline.sql); these sets only give a clean 400.
+const STAGES = new Set([
+  "new", "researched", "contacted", "replied", "meeting", "proposal_sent", "negotiating", "won", "lost",
+])
 
 const LEAD_COLUMNS =
-  "id, organization_name, category, source, status, opportunity_score, decision_maker_name, decision_maker_title, contact_email, campaign, last_send_error, created_at, updated_at"
+  "id, organization_name, category, source, status, stage, lost_reason, stage_changed_at, opportunity_score, sponsor_evidence, decision_maker_name, decision_maker_title, contact_email, campaign, last_send_error, created_at, updated_at"
+
+const withSponsorSummary = <T extends { sponsor_evidence?: unknown }>(lead: T) => ({
+  ...lead,
+  sponsor_summary: sponsorEvidenceSummary(lead.sponsor_evidence as SponsorEvidence | null),
+})
 
 interface RequestBody {
-  action?: "list" | "update_status"
+  action?: "list" | "set_stage" | "pipeline_counts"
   search?: string
   source?: string
   category?: string
-  status?: string
+  stage?: string
+  lostReason?: string | null
+  note?: string | null
   hasContact?: boolean
   sortBy?: string
   sortAscending?: boolean
@@ -111,56 +120,60 @@ serve(async (req) => {
       })
     }
 
-    if (body.action === "update_status") {
-      const leadId = body.leadId
-      const status = body.status
-
-      if (!leadId || !status) {
-        return new Response(JSON.stringify({ error: "Missing leadId or status" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 400,
-        })
-      }
-      if (!VALID_STATUSES.has(status)) {
-        return new Response(JSON.stringify({ error: "Invalid status" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 400,
-        })
-      }
-
-      const { data: updated, error: updateError } = await serviceClient
-        .from("institutional_leads")
-        .update({ status })
-        .eq("id", leadId)
-        .select(LEAD_COLUMNS)
-        .maybeSingle()
-
-      if (updateError) {
-        console.error("admin-institutional-leads: error updating lead", updateError)
-        return new Response(JSON.stringify({ error: "Failed to update lead status" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 500,
-        })
-      }
-
-      if (!updated) {
-        return new Response(JSON.stringify({ error: "Lead not found" }), {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 404,
-        })
-      }
-
-      return new Response(JSON.stringify({ lead: updated }), {
+    const json = (payload: unknown, status = 200) =>
+      new Response(JSON.stringify(payload), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
+        status,
       })
+
+    if (body.action === "pipeline_counts") {
+      const { data, error } = await serviceClient.rpc("institutional_pipeline_counts")
+      if (error) {
+        console.error("admin-institutional-leads: pipeline counts failed", error)
+        return json({ error: "Failed to load pipeline counts" }, 500)
+      }
+      return json({ counts: data })
+    }
+
+    if (body.action === "set_stage") {
+      const { leadId, stage } = body
+      if (!leadId || !stage || !STAGES.has(stage)) return json({ error: "Missing leadId or invalid stage" }, 400)
+      if ((stage === "lost") !== Boolean(body.lostReason)) {
+        return json({ error: "A lost reason is required for lost, and only for lost" }, 400)
+      }
+
+      const { data: profile } = await serviceClient.from("profiles").select("id").eq("auth_user_id", user.id).maybeSingle()
+      if (!profile) return json({ error: "Admin has no profile" }, 403)
+
+      const { error: stageError } = await serviceClient.rpc("set_institutional_lead_stage", {
+        p_lead_id: leadId,
+        p_stage: stage,
+        p_admin_profile_id: profile.id,
+        p_lost_reason: body.lostReason ?? null,
+        p_note: body.note?.trim() || null,
+      })
+      if (stageError) {
+        // P0002 not found, 22023 bad stage/reason (message is safe to show).
+        if (stageError.code === "P0002") return json({ error: "Lead not found" }, 404)
+        if (stageError.code === "22023") return json({ error: stageError.message }, 400)
+        console.error("admin-institutional-leads: set stage failed", stageError)
+        return json({ error: "Failed to update stage" }, 500)
+      }
+
+      const { data: updated, error: readError } = await serviceClient
+        .from("institutional_leads")
+        .select(LEAD_COLUMNS)
+        .eq("id", leadId)
+        .single()
+      if (readError) return json({ error: "Stage saved; reload to see it" }, 500)
+      return json({ lead: withSponsorSummary(updated) })
     }
 
     // Default / "list" action
     const search = (body.search ?? "").trim()
     const source = (body.source ?? "").trim()
     const category = (body.category ?? "").trim()
-    const status = (body.status ?? "").trim()
+    const stage = (body.stage ?? "").trim()
     const hasContact = body.hasContact
     const sortBy = body.sortBy === "opportunity_score" ? "opportunity_score" : "created_at"
     const sortAscending = body.sortAscending ?? false
@@ -182,8 +195,8 @@ serve(async (req) => {
     if (category) {
       leadsQuery = leadsQuery.eq("category", category)
     }
-    if (status) {
-      leadsQuery = leadsQuery.eq("status", status)
+    if (stage) {
+      leadsQuery = leadsQuery.eq("stage", stage)
     }
     if (hasContact === true) {
       leadsQuery = leadsQuery.not("contact_email", "is", null)
@@ -203,7 +216,7 @@ serve(async (req) => {
 
     return new Response(
       JSON.stringify({
-        leads: leads ?? [],
+        leads: (leads ?? []).map(withSponsorSummary),
         total: count ?? (leads ?? []).length,
       }),
       {

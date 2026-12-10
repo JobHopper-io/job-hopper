@@ -316,20 +316,45 @@ export type AdminInstitutionalLeadRow = Pick<
   | 'last_send_error'
   | 'created_at'
   | 'updated_at'
->
+> & {
+  // ponytail: columns from 20261211120000_b2b_pipeline.sql, not in src/types/supabase.ts until
+  // `npm run db:types` runs after the push; then move them into the Pick above.
+  stage: InstitutionalLeadStage
+  lost_reason: InstitutionalLostReason | null
+  stage_changed_at: string | null
+  /** Employer-level LCA filing line from _shared/sponsor-evidence.ts; null when not a sponsor. */
+  sponsor_summary: string | null
+}
 
-export type InstitutionalLeadStatus = 'new' | 'contacted' | 'bounced' | 'dead'
+/** Sales pipeline order (institutional_leads.stage). */
+export const INSTITUTIONAL_STAGES = [
+  'new', 'researched', 'contacted', 'replied', 'meeting', 'proposal_sent', 'negotiating', 'won', 'lost',
+] as const
+export type InstitutionalLeadStage = (typeof INSTITUTIONAL_STAGES)[number]
 
-export function institutionalLeadStatusBadgeClass(status: string): string {
-  switch (status) {
-    case 'contacted':
-      return 'bg-blue-100 text-blue-800'
-    case 'bounced':
-      return 'bg-red-100 text-red-800'
-    case 'dead':
+export const INSTITUTIONAL_LOST_REASONS = [
+  'no_budget', 'no_need', 'bad_timing', 'chose_competitor', 'no_response', 'unreachable', 'not_a_fit', 'other',
+] as const
+export type InstitutionalLostReason = (typeof INSTITUTIONAL_LOST_REASONS)[number]
+
+export interface InstitutionalPipelineCounts {
+  by_stage: Partial<Record<InstitutionalLeadStage, number>>
+  lost_by_reason: Partial<Record<InstitutionalLostReason, number>>
+  proposals_sent: number
+  won_seats: number
+  real_sponsor_warn_leads: number
+}
+
+export function institutionalLeadStageBadgeClass(stage: string): string {
+  switch (stage) {
+    case 'won':
+      return 'bg-green-100 text-green-800'
+    case 'lost':
       return 'bg-neutral-800 text-white'
-    default:
+    case 'new':
       return 'bg-yellow-100 text-yellow-800'
+    default:
+      return 'bg-blue-100 text-blue-800'
   }
 }
 
@@ -662,7 +687,7 @@ export const adminAPI = {
     search?: string
     source?: string
     category?: string
-    status?: string
+    stage?: InstitutionalLeadStage
     hasContact?: boolean
     sortBy?: 'created_at' | 'opportunity_score'
     sortAscending?: boolean
@@ -680,19 +705,26 @@ export const adminAPI = {
     return { data: data as ListInstitutionalLeadsResult, error: null }
   },
 
-  async updateInstitutionalLeadStatus(
+  /** Records who moved the lead and when (institutional_lead_stage_events). */
+  async setInstitutionalLeadStage(
     leadId: string,
-    status: InstitutionalLeadStatus,
+    stage: InstitutionalLeadStage,
+    lostReason: InstitutionalLostReason | null,
+    note: string | null,
   ): Promise<{ data: AdminInstitutionalLeadRow | null; error: Error | null }> {
     const { data, error } = await supabase.functions.invoke('admin-institutional-leads', {
-      body: { action: 'update_status', leadId, status },
+      body: { action: 'set_stage', leadId, stage, lostReason, note },
     })
-
-    if (error) {
-      return { data: null, error: new Error(await parseFunctionsInvokeError(error)) }
-    }
-
+    if (error) return { data: null, error: new Error(await parseFunctionsInvokeError(error)) }
     return { data: (data as { lead: AdminInstitutionalLeadRow }).lead, error: null }
+  },
+
+  async getInstitutionalPipelineCounts(): Promise<{ data: InstitutionalPipelineCounts | null; error: Error | null }> {
+    const { data, error } = await supabase.functions.invoke('admin-institutional-leads', {
+      body: { action: 'pipeline_counts' },
+    })
+    if (error) return { data: null, error: new Error(await parseFunctionsInvokeError(error)) }
+    return { data: (data as { counts: InstitutionalPipelineCounts }).counts, error: null }
   },
 
   /** Sets handled_at on a reply (no-op if it's already handled). */

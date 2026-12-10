@@ -159,7 +159,7 @@
                 Score
               </th>
               <th class="px-6 py-2.5 text-left font-medium text-neutral-muted">
-                Status
+                Stage
               </th>
             </tr>
           </thead>
@@ -180,9 +180,9 @@
               <td class="px-6 py-2.5">
                 <span
                   class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
-                  :class="institutionalLeadStatusBadgeClass(lead.status)"
+                  :class="institutionalLeadStageBadgeClass(lead.stage)"
                 >
-                  {{ lead.status }}
+                  {{ lead.stage }}
                 </span>
               </td>
             </tr>
@@ -405,7 +405,7 @@ import { profileAPI } from '@/lib/profile'
 import {
   adminAPI,
   b2cFunnelChartRows,
-  institutionalLeadStatusBadgeClass,
+  institutionalLeadStageBadgeClass,
   leadsBySourceChartRows,
   type AdminInstitutionalLeadRow,
   type GrowthDashboardReport,
