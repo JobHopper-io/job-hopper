@@ -8,6 +8,10 @@
 //   node scripts/day12-research-orgs.mjs --live     # spends credits, writes leads + the doc
 //   node scripts/day12-research-orgs.mjs --self-test
 //
+// Nothing on exclusion_lists (trimmed, case-insensitive; for WARN leads the matched LCA
+// employer's name too) is selected, and --live re-reads the list before each lead.
+// Apollo is used only for WARN employers and universities; career partners get the
+// research note and stage only.
 // Selection (status 'new' only, so nothing moves backwards):
 //   1. WARN employers matched to an LCA filer with >= 3 certified filings in the last 2 years
 //      (same match rules as refresh_warn_sponsor_evidence), one lead per employer.
@@ -20,6 +24,7 @@ import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { enrichLead } from './outbound-dry-run.mjs';
+import { splitExcluded } from './warn-connector.mjs';
 import { sponsorEvidenceSummary } from '../supabase/functions/_shared/sponsor-evidence.ts';
 
 const UNIVERSITIES = 15;
@@ -35,6 +40,16 @@ export function normalizeEmployerName(name) {
   const tokens = (name ?? '').toLowerCase().replace(/[^\p{L}\p{N}_\s]/gu, '').replace(/\s+/g, ' ').trim().split(' ');
   if (tokens.length && LEGAL_SUFFIXES.has(tokens[tokens.length - 1])) tokens.pop();
   return tokens.join(' ');
+}
+
+/** True when any of the names is on exclusion_lists (warn-connector's trimmed, case-insensitive match). */
+export const onExclusionList = (exclusionNames, ...names) =>
+  splitExcluded(names.filter(Boolean).map((organization_name) => ({ organization_name })), exclusionNames).skipped.length > 0;
+
+const usesApollo = (lead) => lead.category !== 'career_partner' && !lead.contact_email;
+
+async function loadExclusions(db) {
+  return (await all(() => db.from('exclusion_lists').select('company_name'))).map((r) => r.company_name);
 }
 
 async function all(query) {
@@ -139,7 +154,14 @@ export function researchNote(lead, evidence) {
   };
 }
 
-async function select(db, now) {
+async function select(db, now, exclusions) {
+  const excluded = [];
+  const keep = (lead, ...extra) => {
+    if (!onExclusionList(exclusions, lead.organization_name, ...extra)) return true;
+    excluded.push(lead.organization_name);
+    return false;
+  };
+
   const cols = 'id, organization_name, category, source, status, city, state, student_size, recommended_package, opportunity_score, signals, contact_email, decision_maker_name, decision_maker_title, website';
 
   const [employers, aliases, warn] = await Promise.all([
@@ -162,7 +184,7 @@ async function select(db, now) {
       db.from('lca_filings').select('case_status, decision_date, received_date, soc_title, job_title, total_worker_positions').eq('employer_id', employer.id),
     );
     const evidence = evidenceFrom(employer, matched_on, filings, now);
-    if (evidence.real_sponsor) sponsors.push({ lead, evidence });
+    if (evidence.real_sponsor && keep(lead, employer.canonical_name)) sponsors.push({ lead, evidence });
   }
   sponsors.sort((a, b) => b.evidence.certified_2y - a.evidence.certified_2y);
 
@@ -170,22 +192,23 @@ async function select(db, now) {
     .eq('source', 'college_scorecard').eq('status', 'new')
     .order('opportunity_score', { ascending: false, nullsFirst: false })
     .order('student_size', { ascending: false, nullsFirst: false })
-    .limit(UNIVERSITIES);
+    .limit(UNIVERSITIES + 100);
   if (uErr) throw new Error(uErr.message);
 
   const partners = (await all(() => db.from('institutional_leads').select(cols).eq('category', 'career_partner').eq('status', 'new')))
-    .filter((l) => ['outplacement_firm', 'career_coach'].includes(l.signals?.search_category))
+    .filter((l) => ['outplacement_firm', 'career_coach'].includes(l.signals?.search_category) && keep(l))
     .sort((a, b) =>
       partnerNameRank(b.organization_name) - partnerNameRank(a.organization_name) ||
       (a.signals.search_category === 'outplacement_firm' ? 0 : 1) - (b.signals.search_category === 'outplacement_firm' ? 0 : 1) ||
       a.organization_name.localeCompare(b.organization_name))
     .slice(0, PARTNERS);
 
-  return [
+  const picked = [
     ...sponsors.map(({ lead, evidence }) => ({ lead, evidence })),
-    ...universities.map((lead) => ({ lead, evidence: null })),
+    ...universities.filter((l) => keep(l)).slice(0, UNIVERSITIES).map((lead) => ({ lead, evidence: null })),
     ...partners.map((lead) => ({ lead, evidence: null })),
   ];
+  return { picked, excluded };
 }
 
 const yes = (b) => (b ? 'yes' : 'no');
@@ -215,8 +238,9 @@ async function main() {
   const live = process.argv.includes('--live');
   const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
   const now = new Date();
-  const picked = await select(db, now);
-  const needCredits = picked.filter((p) => !p.lead.contact_email).length * CREDITS_PER_LEAD;
+  const { picked, excluded } = await select(db, now, await loadExclusions(db));
+  const apolloLeads = picked.filter((p) => usesApollo(p.lead)).length;
+  const needCredits = apolloLeads * CREDITS_PER_LEAD;
 
   const { data: limit } = await db.from('apollo_limits').select('usage, credit_limit').eq('name', 'institutional_lead_enrichment').single();
   const left = limit ? limit.credit_limit - limit.usage : 0;
@@ -227,12 +251,13 @@ async function main() {
     score: lead.opportunity_score,
     package: lead.recommended_package,
     has_contact: !!lead.contact_email,
-    max_credits: lead.contact_email ? 0 : CREDITS_PER_LEAD,
+    max_credits: usesApollo(lead) ? CREDITS_PER_LEAD : 0,
     sponsor_2y: evidence ? evidence.certified_2y : '',
   })));
   const by = picked.reduce((m, p) => ({ ...m, [p.lead.category]: (m[p.lead.category] ?? 0) + 1 }), {});
   console.log(`\nSelected ${picked.length}: ${JSON.stringify(by)}`);
-  console.log(`Apollo credits: at most ${needCredits} (${picked.filter((p) => !p.lead.contact_email).length} leads without a contact x ${CREDITS_PER_LEAD}; misses refunded). Budget left: ${left} of ${limit?.credit_limit}.`);
+  console.log(`Skipped as on exclusion_lists: ${excluded.length ? excluded.join(', ') : 'none'}`);
+  console.log(`Apollo credits: at most ${needCredits} (${apolloLeads} WARN/university leads without a contact x ${CREDITS_PER_LEAD}; misses refunded; career partners use none). Budget left: ${left} of ${limit?.credit_limit}.`);
 
   if (!live) return console.log('\nDRY RUN: no Apollo calls, nothing written. Re-run with --live to spend credits and write.');
   if (needCredits > left) throw new Error('Not enough Apollo budget for the selection; nothing done.');
@@ -242,10 +267,14 @@ async function main() {
   const orgCache = new Map();
   const rows = [];
   for (const { lead, evidence } of picked) {
+    if (onExclusionList(await loadExclusions(db), lead.organization_name, evidence?.employer_name)) {
+      console.log(`${lead.organization_name}: skipped, now on exclusion_lists`);
+      continue;
+    }
     const note = researchNote(lead, evidence);
     const patch = { status: 'researched', signals: { ...lead.signals, research: { ...note, researched_at: now.toISOString() } } };
     let contactFound = !!lead.contact_email;
-    if (!contactFound) {
+    if (usesApollo(lead)) {
       const r = await enrichLead(db, apolloKey, lead, orgCache);
       if (r.outcome === 'credit_exhausted' || r.outcome === 'apollo_credit_error') {
         console.log(`Stopping: ${r.outcome} at ${lead.organization_name}`);
@@ -299,6 +328,11 @@ function selfTest() {
   const warnNote = researchNote({ category: 'employer', city: 'San Jose', state: 'CA', recommended_package: '100-500 seats',
     signals: { workers_affected: 250, layoff_type: 'Layoff', temporary_permanent: 'Permanent', effective_date: '2026-12-01' } }, ev);
   assert.equal(warnNote.why, 'WARN notice: 250 workers affected (Layoff, Permanent) effective 2026-12-01 in San Jose, CA. Employer sponsorship history: 3 certified LCA filings in the last 2 years (top roles: Software Developers, Data Scientists)');
+  assert.equal(onExclusionList(['  amazon '], 'Amazon.com Services LLC', 'AMAZON'), true, 'employer name counts, case-insensitive, trimmed');
+  assert.equal(onExclusionList(['Amazon'], 'Amazon Web Services', null), false, 'exact name, not substring');
+  assert.equal(usesApollo({ category: 'career_partner', contact_email: null }), false, 'career partners never use Apollo');
+  assert.equal(usesApollo({ category: 'university', contact_email: null }), true);
+  assert.equal(usesApollo({ category: 'employer', contact_email: 'x@y.com' }), false);
   assert.deepEqual(['Houston Outplacement', 'Beacon Career Services', 'Sea Rock Coaching', "ADM CPA's"].map(partnerNameRank), [3, 2, 1, 0]);
   assert.equal(researchNote({ category: 'career_partner', signals: {} }, null).package, 'not sized (no headcount in data)', 'no invented package');
   assert.doesNotMatch(renderDoc([{ lead: { organization_name: 'X', category: 'university', contact_email: 'a@b.edu' }, note: { why: 'w', package: 'p', angle: 'a' }, contactFound: true }], now.toISOString()), /@/, 'no emails in the doc');
