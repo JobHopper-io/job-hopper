@@ -10,7 +10,9 @@
         it again. Unapproved sends are held (skipped as <code>template_not_approved</code>), not cancelled, and go
         out on the next run after approval. Campaign templates have two subject variants (A and B), each approved
         on its own; a person whose variant isn't approved is held, never switched. Locked campaigns can be approved
-        ahead of time, but nobody is enrolled in them until their tool exists. Transactional email is not gated here.
+        ahead of time, but nobody is enrolled in them until their tool exists. Bulk-license proposals are gated the
+        same way: the pipeline view's "Download proposal" is refused until the category's proposal is approved.
+        Transactional email is not gated here.
       </p>
     </header>
 

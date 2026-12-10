@@ -16,12 +16,12 @@ export interface SponsorEvidence {
   as_of: string
 }
 
-/** One line, e.g. "Employer sponsorship history: 120 certified LCA filings in the last 2 years (top roles: Software Engineer, Data Scientist)". */
+/** One line, e.g. "Employer sponsorship history: 120 certified LCA filings in the last 2 years (top roles: Software Engineer; Data Scientist)". */
 export function sponsorEvidenceSummary(e: SponsorEvidence | null | undefined): string | null {
   if (!e || !e.real_sponsor) return null
   const roles = (e.top_roles ?? []).map((r) => r.role).filter(Boolean)
   const filings = `${e.certified_2y} certified LCA filing${e.certified_2y === 1 ? '' : 's'} in the last 2 years`
-  return `Employer sponsorship history: ${filings}${roles.length ? ` (top roles: ${roles.join(', ')})` : ''}`
+  return `Employer sponsorship history: ${filings}${roles.length ? ` (top roles: ${roles.join('; ')})` : ''}`
 }
 
 // Phrases that would make a claim about people rather than the employer. Tested against

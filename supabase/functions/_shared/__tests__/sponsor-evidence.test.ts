@@ -17,7 +17,7 @@ const base: SponsorEvidence = {
 Deno.test("summary states the employer's filing history", () => {
   assertEquals(
     sponsorEvidenceSummary(base),
-    "Employer sponsorship history: 12 certified LCA filings in the last 2 years (top roles: Software Developers, Data Scientists)",
+    "Employer sponsorship history: 12 certified LCA filings in the last 2 years (top roles: Software Developers; Data Scientists)",
   )
   assertEquals(
     sponsorEvidenceSummary({ ...base, certified_2y: 1, top_roles: [] }),

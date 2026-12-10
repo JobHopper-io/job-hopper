@@ -1,9 +1,12 @@
 // Admin-only backend for /admin/institutional-leads: list/filter/search the B2B
-// pipeline, move a lead between sales stages, and read per-stage counts. One file dispatched by `action`,
+// pipeline, move a lead between sales stages, read per-stage counts, and download a
+// bulk-license proposal (only while its template is approved on the Email Approvals page). One file dispatched by `action`,
 // matching the admin-trial-grants convention, since both only ever serve their own page.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "npm:@supabase/supabase-js@2.57.4"
 import { type SponsorEvidence, sponsorEvidenceSummary } from "../_shared/sponsor-evidence.ts"
+import { loadApprovedTemplateKeys } from "../_shared/email-template-registry.ts"
+import { proposalForLead } from "../_shared/proposal-template.ts"
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,7 +28,7 @@ const withSponsorSummary = <T extends { sponsor_evidence?: unknown }>(lead: T) =
 })
 
 interface RequestBody {
-  action?: "list" | "set_stage" | "pipeline_counts"
+  action?: "list" | "set_stage" | "pipeline_counts" | "proposal"
   search?: string
   source?: string
   category?: string
@@ -133,6 +136,28 @@ serve(async (req) => {
         return json({ error: "Failed to load pipeline counts" }, 500)
       }
       return json({ counts: data })
+    }
+
+    if (body.action === "proposal") {
+      if (!body.leadId) return json({ error: "Missing leadId" }, 400)
+      const { data: lead, error: leadError } = await serviceClient
+        .from("institutional_leads")
+        .select("organization_name, category, city, state, student_size, recommended_package, decision_maker_name, signals")
+        .eq("id", body.leadId)
+        .maybeSingle()
+      if (leadError) return json({ error: "Failed to load lead" }, 500)
+      if (!lead) return json({ error: "Lead not found" }, 404)
+
+      let approved: Set<string>
+      try {
+        approved = await loadApprovedTemplateKeys(serviceClient)
+      } catch (err) {
+        console.error("admin-institutional-leads: approvals load failed", err)
+        return json({ error: "Could not check the proposal template's approval" }, 500)
+      }
+      const result = proposalForLead(lead, approved)
+      if (!result.ok) return json({ error: result.error, templateKey: result.templateKey }, result.status)
+      return json({ filename: result.filename, html: result.proposal.html })
     }
 
     if (body.action === "set_stage") {

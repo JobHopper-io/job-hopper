@@ -155,6 +155,16 @@ export interface GrowthDashboardReport {
     /** growth_settings.referral_reward_amounts has an amount for this kind. */
     rewardAmountSet: boolean
   }[]
+  /** B2B sales pipeline (institutional_pipeline_counts). */
+  b2bPipeline: {
+    byStage: Partial<Record<InstitutionalLeadStage, number>>
+    lostByReason: Partial<Record<InstitutionalLostReason, number>>
+    /** Leads that have ever reached proposal_sent. */
+    proposalsSent: number
+    /** Seats on active org accounts of won leads. */
+    wonSeats: number
+    realSponsorWarnLeads: number
+  }
   /** Background vacancy checks (check-job-vacancies), per job from its latest check. */
   closedJobs: {
     checked: number
@@ -717,6 +727,15 @@ export const adminAPI = {
     })
     if (error) return { data: null, error: new Error(await parseFunctionsInvokeError(error)) }
     return { data: (data as { lead: AdminInstitutionalLeadRow }).lead, error: null }
+  },
+
+  /** Bulk-license proposal HTML; refused (409) until the template's current wording is approved. */
+  async getInstitutionalProposal(leadId: string): Promise<{ data: { filename: string; html: string } | null; error: Error | null }> {
+    const { data, error } = await supabase.functions.invoke('admin-institutional-leads', {
+      body: { action: 'proposal', leadId },
+    })
+    if (error) return { data: null, error: new Error(await parseFunctionsInvokeError(error)) }
+    return { data: data as { filename: string; html: string }, error: null }
   },
 
   async getInstitutionalPipelineCounts(): Promise<{ data: InstitutionalPipelineCounts | null; error: Error | null }> {

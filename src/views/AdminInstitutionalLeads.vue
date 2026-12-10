@@ -246,12 +246,38 @@
                 >
                   {{ lead.sponsor_summary }}
                 </div>
-                <router-link
-                  :to="`/admin/partner-dashboard/${lead.id}`"
-                  class="text-xs text-brand-primary hover:underline"
+                <div class="flex gap-3">
+                  <router-link
+                    :to="`/admin/partner-dashboard/${lead.id}`"
+                    class="text-xs text-brand-primary hover:underline"
+                  >
+                    Partner dashboard
+                  </router-link>
+                  <button
+                    v-if="PROPOSAL_CATEGORIES.includes(lead.category)"
+                    type="button"
+                    class="text-xs text-brand-primary hover:underline disabled:opacity-50"
+                    :disabled="proposalId === lead.id"
+                    @click="downloadProposal(lead)"
+                  >
+                    <font-awesome-icon
+                      v-if="proposalId === lead.id"
+                      :icon="['fas', 'spinner']"
+                      spin
+                    />
+                    Download proposal
+                  </button>
+                </div>
+                <p
+                  v-if="proposalError[lead.id]"
+                  class="text-[11px] text-red-600 max-w-[20rem]"
                 >
-                  Partner dashboard
-                </router-link>
+                  {{ proposalError[lead.id] }}
+                  <router-link
+                    to="/admin/email-approvals"
+                    class="underline"
+                  >Email Approvals</router-link>
+                </p>
               </td>
               <td class="px-4 sm:px-6 py-3 align-top text-neutral-body">
                 {{ lead.category }}
@@ -428,6 +454,8 @@ const CATEGORIES = ['university', 'employer', 'career_partner', 'workforce_org']
 const SOURCES = ['college_scorecard', 'warn', 'apollo_career_partner', 'landing_page_form']
 
 const stageLabel = (s: string) => s.replace(/_/g, ' ')
+// Categories with a proposal template (_shared/proposal-template.ts PROPOSAL_CATEGORIES).
+const PROPOSAL_CATEGORIES = ['employer', 'university', 'career_partner']
 
 const search = ref('')
 const stageFilter = ref<InstitutionalLeadStage | ''>('')
@@ -443,6 +471,8 @@ const page = ref(0)
 const pageSize = 25
 const total = ref(0)
 const mutatingId = ref<string | null>(null)
+const proposalId = ref<string | null>(null)
+const proposalError = reactive<Record<string, string>>({})
 const rowError = reactive<Record<string, string>>({})
 const drafts = reactive<
   Record<string, { stage: InstitutionalLeadStage; lostReason: InstitutionalLostReason | null; note: string }>
@@ -536,6 +566,27 @@ const handleStageUpdate = async (lead: AdminInstitutionalLeadRow) => {
     void fetchCounts()
   } finally {
     mutatingId.value = null
+  }
+}
+
+// HTML download; print it to PDF from the browser if a PDF is needed.
+const downloadProposal = async (lead: AdminInstitutionalLeadRow) => {
+  proposalId.value = lead.id
+  proposalError[lead.id] = ''
+  try {
+    const { data, error: apiError } = await adminAPI.getInstitutionalProposal(lead.id)
+    if (apiError || !data) {
+      proposalError[lead.id] = apiError?.message ?? 'Could not build the proposal'
+      return
+    }
+    const url = URL.createObjectURL(new Blob([data.html], { type: 'text/html' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = data.filename
+    a.click()
+    URL.revokeObjectURL(url)
+  } finally {
+    proposalId.value = null
   }
 }
 

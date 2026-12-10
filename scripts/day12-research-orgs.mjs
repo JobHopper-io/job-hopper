@@ -327,7 +327,7 @@ function selfTest() {
 
   const warnNote = researchNote({ category: 'employer', city: 'San Jose', state: 'CA', recommended_package: '100-500 seats',
     signals: { workers_affected: 250, layoff_type: 'Layoff', temporary_permanent: 'Permanent', effective_date: '2026-12-01' } }, ev);
-  assert.equal(warnNote.why, 'WARN notice: 250 workers affected (Layoff, Permanent) effective 2026-12-01 in San Jose, CA. Employer sponsorship history: 3 certified LCA filings in the last 2 years (top roles: Software Developers, Data Scientists)');
+  assert.equal(warnNote.why, 'WARN notice: 250 workers affected (Layoff, Permanent) effective 2026-12-01 in San Jose, CA. Employer sponsorship history: 3 certified LCA filings in the last 2 years (top roles: Software Developers; Data Scientists)');
   assert.equal(onExclusionList(['  amazon '], 'Amazon.com Services LLC', 'AMAZON'), true, 'employer name counts, case-insensitive, trimmed');
   assert.equal(onExclusionList(['Amazon'], 'Amazon Web Services', null), false, 'exact name, not substring');
   assert.equal(usesApollo({ category: 'career_partner', contact_email: null }), false, 'career partners never use Apollo');

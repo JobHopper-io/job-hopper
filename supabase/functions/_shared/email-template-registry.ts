@@ -1,5 +1,5 @@
 /**
- * Every marketing and outreach email template, in one list: recovery (2 stages per B2C
+ * Every marketing and outreach email template, plus the bulk-license proposal documents, in one list: recovery (2 stages per B2C
  * segment), institutional outreach (4 stages per lead category) and job-seeker outreach
  * (4 stages per campaign in campaigns.ts, one template per A/B variant, locked campaigns
  * included so their copy can be reviewed). Transactional templates (receipts, digests, alerts) are not here and are
@@ -29,9 +29,12 @@ import {
 import { type Campaign, PROSPECT_CAMPAIGNS, type Variant, VARIANTS, variantCopy } from './campaigns.ts'
 import { buildSegmentCopy, recoveryCampaign, type RecoveryStage, type SegmentCopyContext } from './revenue-recovery-copy.ts'
 import { recoverySendOptions } from './recovery-sequences.ts'
+import { PROPOSAL_CATEGORIES, type ProposalCategory, type ProposalLead, proposalSource, proposalTemplateKey, renderProposal } from './proposal-template.ts'
 import { RECOVERY_SEGMENT_PRIORITY, type RecoveryCandidate, type RevenueRecoverySegmentKey, SEGMENT_LABELS } from './revenue-recovery-segments.ts'
 
-export type TemplateKind = 'recovery' | 'outreach'
+/** proposal: a downloadable bulk-license document, not an email; no footer, and its pricing
+ * placeholders are left for management to fill in. Gated the same way. */
+export type TemplateKind = 'recovery' | 'outreach' | 'proposal'
 
 export interface RenderedPreview {
   subject: string
@@ -167,12 +170,27 @@ function campaignEntry(c: Campaign, stage: number, variant: Variant): Registered
   }
 }
 
+function proposalEntry(category: ProposalCategory): RegisteredTemplate {
+  return {
+    key: proposalTemplateKey(category),
+    sequence: 'proposal',
+    sequenceLabel: 'Proposals: bulk license',
+    stage: 1,
+    kind: 'proposal',
+    variant: null,
+    locked: false,
+    source: () => proposalSource(category),
+    render: () => renderProposal(SAMPLE_LEADS[category] as unknown as ProposalLead, category),
+  }
+}
+
 const STAGES = Array.from({ length: OUTREACH_STAGES }, (_, i) => i + 1)
 
 export const TEMPLATE_REGISTRY: readonly RegisteredTemplate[] = [
   ...RECOVERY_SEGMENT_PRIORITY.flatMap((segment) => ([1, 2] as const).map((stage) => recoveryEntry(segment, stage))),
   ...Object.keys(CATEGORY_LABELS).flatMap((category) => STAGES.map((stage) => leadEntry(category, stage))),
   ...PROSPECT_CAMPAIGNS.flatMap((c) => STAGES.flatMap((stage) => VARIANTS.map((v) => campaignEntry(c, stage, v)))),
+  ...PROPOSAL_CATEGORIES.map(proposalEntry),
 ]
 
 export const templateByKey = (key: string) => TEMPLATE_REGISTRY.find((t) => t.key === key) ?? null
