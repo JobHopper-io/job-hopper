@@ -33,7 +33,7 @@ function billingNote(basePrice: number): string {
 }
 
 // ── Sellable tiers (Core). Premium is rendered separately below. Both start with a
-// 14-day free trial (card required). There is no Free tier. ──
+// 7-day free trial (card required). There is no Free tier. ──
 const sellableTiers = [
   {
     name: 'Core',
@@ -91,7 +91,7 @@ const pricingFaq = [
   },
   {
     q: 'Is there a free trial?',
-    a: "Yes — Core and Premium both start with a 14-day free trial. You add a card up front and aren't charged until the trial ends, so you can see the quality and relevance of your matches before you commit. Cancel anytime before it ends and you won't pay.",
+    a: "Yes — Core and Premium both start with a 7-day free trial. You add a card up front and aren't charged until the trial ends, so you can see the quality and relevance of your matches before you commit. Cancel anytime before it ends and you won't pay.",
   },
   {
     q: 'How do billing and cancellation work?',
@@ -315,7 +315,7 @@ const pricingFaq = [
           Pick your plan. We'll handle the search.
         </h2>
         <p class="text-neutral-body mb-8 max-w-2xl mx-auto">
-          Choose Core or Premium, set up your profile in about a minute, and start receiving curated job matches. Both start with a 14-day free trial.
+          Choose Core or Premium, set up your profile in about a minute, and start receiving curated job matches. Both start with a 7-day free trial.
         </p>
         <router-link to="/register" class="btn-primary inline-block mb-4">
           Start your free trial

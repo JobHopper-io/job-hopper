@@ -139,6 +139,23 @@ export interface GrowthDashboardReport {
     /** Profiles first-touched by the shortlist page (utm_campaign reverse_recruiting). */
     signups: number
   }
+  /** Background vacancy checks (check-job-vacancies), per job from its latest check. */
+  closedJobs: {
+    checked: number
+    /** Latest check open or likely_open. */
+    open: number
+    /** One generic-page closed result, waiting for a second one 20+ hours later. */
+    confirming: number
+    unverified: number
+    /** public.job_is_closed(); hidden from feeds while hidingOn. */
+    closed: number
+    closedByHost: { host: string; count: number }[]
+    /** Distinct users / matches pointing at a closed job, counted even with hiding off. */
+    wouldHideUsers: number
+    wouldHideMatches: number
+    /** growth_settings.hide_closed_jobs */
+    hidingOn: boolean
+  }
   /** B2C subscriptions only (university licenses excluded). */
   cancellations: {
     /** Canceled or scheduled-to-cancel subscriptions by Stripe portal feedback; 'none' = no feedback given. */

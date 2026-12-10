@@ -603,7 +603,7 @@ router.beforeEach(async (to) => {
   }
 
   // TEMP (Free tier removed): onboarded users with no trial/active subscription and no
-  // admin-granted trial seat must pick Core/Premium (14-day card trial) before using the
+  // admin-granted trial seat must pick Core/Premium (7-day card trial) before using the
   // app. Admin routes are exempt so admins aren't locked out of their own tooling.
   // Revert this block + the /choose-plan route + ChoosePlan.vue to restore the Free tier.
   if (userProfile && !targetPath.startsWith('/admin')) {

@@ -6,7 +6,7 @@ Updated November 10, 2026.
 
 v1.5 CHANGE NOTE
 Brought in line with the product as of 2026-11-10. The Free plan was removed on 2026-09-10: Core
-($29.99) and Premium ($49.99) each start with a 14-day free trial (card required), and quarterly (10%
+($29.99) and Premium ($49.99) each start with a 7-day free trial (card required), and quarterly (10%
 off) and yearly (20% off) billing shipped 2026-09-11. Rewritten: KB-0008, KB-0036 (now "Free Trial (No
 Free Plan)"), KB-0037, KB-0038 (Sponsor Watch is now live; Ghost Listing Detector and Apply
 Intelligence handled explicitly), KB-0039. University partnerships shipped 2026-10-16/20, so KB-0051
@@ -152,7 +152,7 @@ Do not guarantee interviews, offers, or sponsorship.
 Do not claim a feature is live unless its article says Live.
 
 Sales Opportunity
-Answer first. Suggest the 14-day free trial for a first look, Core for automated matching and full insights, or
+Answer first. Suggest the 7-day free trial for a first look, Core for automated matching and full insights, or
 Premium only when sponsorship intelligence is relevant and currently available.
 
 Escalation Rules
@@ -357,7 +357,7 @@ Do not attack named job boards.
 Do not claim every filtered listing is fraudulent.
 
 Sales Opportunity
-Suggest the 14-day free trial for users testing curation and Core for users seeking ongoing automated matching and
+Suggest the 7-day free trial for users testing curation and Core for users seeking ongoing automated matching and
 full insights.
 
 Escalation Rules
@@ -497,7 +497,7 @@ Do not disparage competitors.
 Do not publish unsupported rankings.
 
 Sales Opportunity
-Suggest the 14-day free trial for evaluation, Core for automated daily matching and full insights, and Premium only
+Suggest the 7-day free trial for evaluation, Core for automated daily matching and full insights, and Premium only
 for relevant sponsorship needs when available.
 
 Escalation Rules
@@ -570,7 +570,7 @@ Do not add auto-apply claims unless confirmed live.
 Do not promise a fixed number of matches.
 
 Sales Opportunity
-After explaining the flow, suggest the 14-day free trial to try the experience or Core for automated daily matching and
+After explaining the flow, suggest the 7-day free trial to try the experience or Core for automated daily matching and
 full insights.
 
 Escalation Rules
@@ -589,12 +589,12 @@ Provide one controlled explanation of current plans and pricing.
 
 Summary
 Job-Hopper has two plans, Core ($29.99/month) and Premium ($49.99/month). There is no Free plan. Both
-plans start with a 14-day free trial (card required) and can be billed monthly, quarterly (10% off), or
+plans start with a 7-day free trial (card required) and can be billed monthly, quarterly (10% off), or
 yearly (20% off).
 
 Detailed Explanation
 Job-Hopper plans and pricing: Core is $29.99/month and Premium is $49.99/month. There is no Free plan and no cheaper tier.
-Both plans start with a 14-day free trial. You add a card when you start; you are not charged until the trial ends, and cancelling before it ends means you pay nothing.
+Both plans start with a 7-day free trial. You add a card when you start; you are not charged until the trial ends, and cancelling before it ends means you pay nothing.
 Billing can be monthly, quarterly (10% off), or yearly (20% off), and you can cancel anytime from your billing settings.
 Core unlocks unlimited automated daily job search with an email digest, the full sponsorship badge (a heuristic, not a guarantee), full Hiring Intel with hiring manager contact, full Resume Advice, the application tracker, and interview practice for specific jobs.
 Premium includes everything in Core plus Real Sponsorship Score (built on actual DOL/USCIS filing data), Sponsor Watch alerts when an employer's H-1B filing activity changes, and more hiring contacts per job.
@@ -609,14 +609,14 @@ Discounts for quarterly and yearly billing
 Plan choice based on depth rather than seniority
 
 Examples
-User wants to test: explain the 14-day free trial on either plan.
+User wants to test: explain the 7-day free trial on either plan.
 User wants daily automated matching and full insights: explain Core.
 User needs deeper sponsorship intelligence: explain Premium.
 User asks for a free plan: explain there isn't one, and offer the free trial.
 
 FAQs
 Is there a free plan?
-No. Both plans start with a 14-day free trial instead.
+No. Both plans start with a 7-day free trial instead.
 
 Do I need a card for the trial?
 Yes. You are not charged until the trial ends, and you can cancel before then.
@@ -635,7 +635,7 @@ KB-0036; KB-0037; KB-0038; KB-0039; KB-0058
 
 Training AI
 Canonical Response
-Job-Hopper plans and pricing: there are two plans and no Free plan. Core is $29.99/month and Premium is $49.99/month, and both start with a 14-day free trial (card required, no charge if you cancel before it ends). You can pay monthly, quarterly (10% off), or yearly (20% off). Core gives you unlimited automated daily matching with an email digest, full insights, hiring manager contact, Resume Advice, the application tracker, and interview practice. Premium adds Real Sponsorship Score, Sponsor Watch, and more hiring contacts per job.
+Job-Hopper plans and pricing: there are two plans and no Free plan. Core is $29.99/month and Premium is $49.99/month, and both start with a 7-day free trial (card required, no charge if you cancel before it ends). You can pay monthly, quarterly (10% off), or yearly (20% off). Core gives you unlimited automated daily matching with an email digest, full insights, hiring manager contact, Resume Advice, the application tracker, and interview practice. Premium adds Real Sponsorship Score, Sponsor Watch, and more hiring contacts per job.
 
 Related Intents
 pricing
@@ -649,7 +649,7 @@ core vs premium
 which plan
 
 AI Do Rules
-Say plainly that there is no Free plan, and mention the 14-day free trial.
+Say plainly that there is no Free plan, and mention the 7-day free trial.
 Mention the quarterly and yearly discounts when asked about cost or annual billing.
 Link to the pricing page.
 
@@ -671,7 +671,7 @@ Article ID, user email if voluntarily provided, account plan, exact error or que
 URL, screenshot if available, steps already tried.
 
 Internal Notes
-Updated 2026-11-10: Free tier removed 2026-09-10 (14-day card trial on both plans); quarterly/yearly
+Updated 2026-11-10: Free tier removed 2026-09-10 (7-day card trial on both plans); quarterly/yearly
 billing shipped 2026-09-11. Review monthly and after every checkout or pricing change.
 
 KB-0009 - H-1B Jobs and Sponsorship Intelligence
@@ -844,7 +844,7 @@ A user registers with an accessible email, verifies it if required, and continue
 
 FAQs
 Do I need a card to sign up?
-A card is needed to start the 14-day free trial on Core or Premium; students covered by their university don't need one.
+A card is needed to start the 7-day free trial on Core or Premium; students covered by their university don't need one.
 
 Can I create multiple accounts?
 Users should normally maintain one accurate personal account unless support approves otherwise.
@@ -873,7 +873,7 @@ Never request a password or one-time code.
 Do not create accounts on behalf of users.
 
 Sales Opportunity
-The 14-day free trial is the natural recommendation for someone who wants to test the product.
+The 7-day free trial is the natural recommendation for someone who wants to test the product.
 
 Escalation Rules
 Escalate duplicate-account, verification, blocked-registration, or suspicious-access issues.
@@ -2479,31 +2479,31 @@ Legal review is required before expanding allowed immigration content.
 
 KB-0036 - Free Trial (No Free Plan)
 Purpose
-Explain the 14-day free trial, and answer "is there a Free plan?" accurately.
+Explain the 7-day free trial, and answer "is there a Free plan?" accurately.
 
 Summary
-There is no Free plan. Core and Premium both start with a 14-day free trial; a card is required, and you
+There is no Free plan. Core and Premium both start with a 7-day free trial; a card is required, and you
 are not charged until the trial ends.
 
 Detailed Explanation
-Job-Hopper no longer has a Free plan. Instead, both Core ($29.99/month) and Premium ($49.99/month) start with a 14-day free trial of the full plan.
-You add a card when you start the trial. You are not charged during the 14 days. When the trial ends, the plan you chose continues and your card is charged for your billing period (monthly, quarterly, or yearly) unless you cancelled before the trial ended.
-To avoid any charge, cancel from your billing settings before the 14 days are up.
+Job-Hopper no longer has a Free plan. Instead, both Core ($29.99/month) and Premium ($49.99/month) start with a 7-day free trial of the full plan.
+You add a card when you start the trial. You are not charged during the 7 days. When the trial ends, the plan you chose continues and your card is charged for your billing period (monthly, quarterly, or yearly) unless you cancelled before the trial ended.
+To avoid any charge, cancel from your billing settings before the 7 days are up.
 Accounts created when Job-Hopper had a Free plan now need to choose Core or Premium to keep using the dashboard; their profile and data are kept.
 University students whose school has a Job-Hopper license don't need a trial or a card; their access comes from the university (see KB-0058).
 
 Key Benefits
 Try the full product before paying
-No charge if you cancel within 14 days
+No charge if you cancel within 7 days
 Same trial on both plans
 
 Examples
-A user asks for the free plan: explain there isn't one and describe the 14-day trial.
+A user asks for the free plan: explain there isn't one and describe the 7-day trial.
 A user was charged on day 15: explain the trial converts automatically, then route billing questions to support.
 
 FAQs
 Is there a free plan?
-No. There is a 14-day free trial on Core and Premium instead.
+No. There is a 7-day free trial on Core and Premium instead.
 
 Do I need a card for the free trial?
 Yes. You aren't charged until the trial ends.
@@ -2519,7 +2519,7 @@ KB-0008; KB-0037; KB-0038; KB-0039
 
 Training AI
 Canonical Response
-Is there a free plan? No, Job-Hopper doesn't have a Free plan anymore. Core ($29.99/month) and Premium ($49.99/month) both start with a 14-day free trial: you add a card, you aren't charged during the trial, and if you cancel before the 14 days end you pay nothing.
+Is there a free plan? No, Job-Hopper doesn't have a Free plan anymore. Core ($29.99/month) and Premium ($49.99/month) both start with a 7-day free trial: you add a card, you aren't charged during the trial, and if you cancel before the 7 days end you pay nothing.
 
 Related Intents
 free plan
@@ -2559,12 +2559,12 @@ Purpose
 Explain Core and its value proposition.
 
 Summary
-Core is $29.99 per month (or 10% off quarterly, 20% off yearly) and starts with a 14-day free trial. It
+Core is $29.99 per month (or 10% off quarterly, 20% off yearly) and starts with a 7-day free trial. It
 runs your job search automatically every day and includes full insights, the application tracker, and
 interview practice.
 
 Detailed Explanation
-Core is $29.99/month and starts with a 14-day free trial (card required). It can also be billed quarterly (10% off) or yearly (20% off).
+Core is $29.99/month and starts with a 7-day free trial (card required). It can also be billed quarterly (10% off) or yearly (20% off).
 Core includes unlimited automated daily job search with an email digest, unlimited manual searches, the full sponsorship badge (a heuristic estimate, not a guarantee), full Hiring Intel including hiring manager contact, full Resume Advice, the application tracker, and interview practice with mock questions and feedback for a specific job.
 Core is designed for users who want Job-Hopper working in the background every day. Recommend Core based on stated needs, not urgency.
 
@@ -2582,7 +2582,7 @@ How much is Core?
 $29.99 per month, or 10% off quarterly and 20% off yearly; verify checkout.
 
 Is there a trial?
-Yes, 14 days free with a card on file.
+Yes, 7 days free with a card on file.
 
 Is it based on seniority?
 No. Plans are priced by depth, not seniority.
@@ -2592,7 +2592,7 @@ KB-0008; KB-0036; KB-0038; KB-0039; KB-0057
 
 Training AI
 Canonical Response
-The Core plan is $29.99/month (10% off quarterly, 20% off yearly) and starts with a 14-day free trial. It unlocks unlimited automated daily matching with an email digest, the full sponsorship badge, full Hiring Intel with hiring manager contact, full Resume Advice, the application tracker, and interview practice.
+The Core plan is $29.99/month (10% off quarterly, 20% off yearly) and starts with a 7-day free trial. It unlocks unlimited automated daily matching with an email digest, the full sponsorship badge, full Hiring Intel with hiring manager contact, full Resume Advice, the application tracker, and interview practice.
 
 Related Intents
 core plan
@@ -2602,7 +2602,7 @@ full insights
 
 AI Do Rules
 Map the recommendation to stated needs.
-Mention the 14-day free trial.
+Mention the 7-day free trial.
 
 AI Don't Rules
 Do not pressure the user.
@@ -2626,11 +2626,11 @@ Purpose
 Explain Premium and what it actually includes.
 
 Summary
-Premium is Job-Hopper's top plan, $49.99 per month (10% off quarterly, 20% off yearly), with a 14-day
+Premium is Job-Hopper's top plan, $49.99 per month (10% off quarterly, 20% off yearly), with a 7-day
 free trial. It adds deeper sponsorship intelligence on top of everything in Core.
 
 Detailed Explanation
-Premium is $49.99/month and starts with a 14-day free trial (card required). It can also be billed quarterly (10% off) or yearly (20% off).
+Premium is $49.99/month and starts with a 7-day free trial (card required). It can also be billed quarterly (10% off) or yearly (20% off).
 Premium includes everything in Core, plus:
 - Real Sponsorship Score, built on actual DOL/USCIS government filing data instead of Core's heuristic badge. It shows on a growing share of postings as more employers are matched to their filing records, so not every job has it.
 - Sponsor Watch: email alerts when an employer's H-1B filing volume changes meaningfully, based on real DOL/USCIS data checked quarterly (not real-time). You turn it on for an employer from a job card and manage your watched employers on the Sponsor Watch page.
@@ -2663,7 +2663,7 @@ KB-0008; KB-0009; KB-0033; KB-0037
 
 Training AI
 Canonical Response
-The Premium plan is $49.99/month (10% off quarterly, 20% off yearly) and starts with a 14-day free trial. It includes everything in Core plus Real Sponsorship Score (real DOL/USCIS filing data, not the heuristic badge), Sponsor Watch alerts when an employer's H-1B filing volume changes, and more hiring manager contacts per job.
+The Premium plan is $49.99/month (10% off quarterly, 20% off yearly) and starts with a 7-day free trial. It includes everything in Core plus Real Sponsorship Score (real DOL/USCIS filing data, not the heuristic badge), Sponsor Watch alerts when an employer's H-1B filing volume changes, and more hiring manager contacts per job.
 
 Related Intents
 premium plan
@@ -2704,11 +2704,11 @@ Provide clear subscription-management guidance.
 
 Summary
 Users change or cancel their plan from the billing settings in their account. Cancelling during the
-14-day free trial means no charge; after that, access continues to the end of the paid period.
+7-day free trial means no charge; after that, access continues to the end of the paid period.
 
 Detailed Explanation
 Plan changes and cancellation are self-service from the billing settings in the account.
-Cancelling during the 14-day free trial means the user is not charged. Cancelling after the trial stops renewal; access continues until the end of the period already paid for (monthly, quarterly, or yearly).
+Cancelling during the 7-day free trial means the user is not charged. Cancelling after the trial stops renewal; access continues until the end of the period already paid for (monthly, quarterly, or yearly).
 When the plan ends, the account, profile, and saved data are kept, but the dashboard requires an active plan again. There is no Free plan to fall back to.
 The chatbot must not promise proration, credits, or refunds; those depend on billing review.
 Cancellation should be handled clearly and without retention pressure.
@@ -2740,7 +2740,7 @@ KB-0008; KB-0036; KB-0040; KB-0049
 
 Training AI
 Canonical Response
-To cancel or change your subscription, use the billing settings in your account. If you cancel during the 14-day free trial you aren't charged; otherwise you keep access until the end of the period you've paid for. Your account and data aren't deleted, but you'll need an active plan to use the dashboard again. For refunds or proration, contact support@job-hopper.io.
+To cancel or change your subscription, use the billing settings in your account. If you cancel during the 7-day free trial you aren't charged; otherwise you keep access until the end of the period you've paid for. Your account and data aren't deleted, but you'll need an active plan to use the dashboard again. For refunds or proration, contact support@job-hopper.io.
 
 Related Intents
 cancel subscription
@@ -4282,7 +4282,7 @@ Do not confirm whether a specific university has a license.
 Do not promise a seat when seats are full.
 
 Sales Opportunity
-None for covered students. A student whose seat was released can be pointed to Core's 14-day trial.
+None for covered students. A student whose seat was released can be pointed to Core's 7-day trial.
 
 Escalation Rules
 Escalate students who used their university email, verified it, and still weren't given a seat.

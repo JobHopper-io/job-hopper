@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // TEMP (Free tier removed): plan picker that onboarded, non-subscribed users are routed
-// to by the router guard. Core/Premium only, each starting a 14-day trial that collects
+// to by the router guard. Core/Premium only, each starting a 7-day trial that collects
 // a card (create-checkout-session applies STANDARD_TRIAL_DAYS for base plans).
 // Delete this file + the /choose-plan route + the guard block to restore the Free tier.
 // Styling mirrors Pricing.vue (warm bg, .card tiers, "Most popular" pill, check lists).
@@ -94,7 +94,7 @@ async function signOut() {
           The Free tier has been retired. Pick Core or Premium to keep going.
         </p>
         <p class="text-neutral-body max-w-2xl mx-auto mt-3">
-          Both start with a <span class="font-semibold text-brand-charcoal">14-day free trial</span>.
+          Both start with a <span class="font-semibold text-brand-charcoal">7-day free trial</span>.
           Add a card now — you're not charged until the trial ends, and you can cancel anytime before then.
         </p>
       </section>
@@ -169,7 +169,7 @@ async function signOut() {
             </span>
           </p>
           <p class="text-sm text-neutral-body mb-6">
-            14-day free trial, then {{ cycleBillingNote(getProductPrice(product), billingCycle).toLowerCase() }}
+            7-day free trial, then {{ cycleBillingNote(getProductPrice(product), billingCycle).toLowerCase() }}
           </p>
 
           <p v-if="!isCorePlan(product)" class="text-sm font-semibold text-brand-charcoal mb-2">

@@ -175,6 +175,26 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Closed jobs
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          Apply links checked in the background, by each job's latest check. Hiding closed jobs
+          from feeds is <strong>{{ report.closedJobs.hidingOn ? 'on' : 'off' }}</strong>
+          (growth_settings.hide_closed_jobs).
+        </p>
+        <table class="w-full text-sm">
+          <tbody>
+            <tr v-for="row in closedJobRows" :key="row.label" class="border-t border-neutral-border first:border-t-0">
+              <th scope="row" class="py-2 pr-4 text-left font-normal text-brand-charcoal">{{ row.label }}</th>
+              <td class="py-2 pr-4 text-right tabular-nums font-medium text-brand-charcoal">{{ row.value.toLocaleString() }}</td>
+              <td class="py-2 text-xs text-neutral-muted">{{ row.hint }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Cancellations
         </h2>
         <p class="text-sm text-neutral-body mb-5">
@@ -440,6 +460,24 @@ const reverseRecruitingRows = computed(() => {
     { label: 'Viewed', value: r.viewed, hint: 'shortlists opened at least once' },
     { label: 'Clicked', value: r.clicked, hint: `shortlists with an Apply click (${r.clicks} clicks)` },
     { label: 'Signups', value: r.signups, hint: 'utm_campaign reverse_recruiting' },
+  ]
+})
+
+const closedJobRows = computed(() => {
+  const c = report.value?.closedJobs
+  if (!c) return []
+  return [
+    { label: 'Jobs checked', value: c.checked, hint: 'at least one check' },
+    { label: 'Open', value: c.open, hint: 'latest check open or likely open' },
+    { label: 'Closed', value: c.closed, hint: 'platform said closed, or two page checks 20+ hours apart' },
+    { label: 'Confirming', value: c.confirming, hint: 'one page check said closed; waiting for a second' },
+    { label: 'Unverified', value: c.unverified, hint: 'never counts as closed' },
+    ...c.closedByHost.map((h) => ({ label: `Closed: ${h.host}`, value: h.count, hint: 'by apply-link host' })),
+    {
+      label: c.hidingOn ? "Hidden from users' feeds" : "Would be hidden from users' feeds",
+      value: c.wouldHideUsers,
+      hint: `${c.wouldHideMatches.toLocaleString()} matches`,
+    },
   ]
 })
 

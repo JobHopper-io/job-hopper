@@ -6,6 +6,7 @@ import {
   getRecencyCutoffIso,
   mergeConfig,
 } from './job-matching-algorithm.ts'
+import { dropHiddenClosedJobs, hideClosedJobsEnabled } from './hidden-closed-jobs.ts'
 
 export const JOB_HOPPER_LIVE_MATCH_SELECT = `
   id,
@@ -132,6 +133,7 @@ export async function fetchJobRecordsForMatching(
   const nowMs = Date.now()
   const rows: JobHopperLiveRow[] = []
   let offset = 0
+  const hideClosed = await hideClosedJobsEnabled(client)
 
   while (true) {
     const remaining = options.maxJobs != null ? options.maxJobs - rows.length : null
@@ -162,7 +164,8 @@ export async function fetchJobRecordsForMatching(
       break
     }
 
-    rows.push(...(page as JobHopperLiveRow[]))
+    const typedPage = page as JobHopperLiveRow[]
+    rows.push(...(hideClosed ? await dropHiddenClosedJobs(client, typedPage) : typedPage))
 
     if (page.length < effectivePageSize) {
       break
