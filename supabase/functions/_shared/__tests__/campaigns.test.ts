@@ -217,7 +217,10 @@ Deno.test('every outreach send logs campaign, template key and variant on email_
     assert((await deps.send(lead, 2, 'nov', null)).success)
   } finally {
     globalThis.fetch = realFetch
-    for (const [k, v] of Object.entries(saved)) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v)
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) Deno.env.delete(k)
+      else Deno.env.set(k, v)
+    }
   }
   assertEquals(inserts.map((r) => [r.campaign, r.template_key, r.variant, r.prospect_id ?? r.institutional_lead_id]), [
     ['outreach_graduate_launchpad_s2', 'outreach_graduate_launchpad_s2_b', 'b', 'p1'],
