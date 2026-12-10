@@ -448,6 +448,12 @@ async function main() {
 
   console.log(`\nUpserted ${data.length} rows (${rows.length - updates.length} inserted, ${updates.length} updated). Top 10 by score:`);
   console.table(top(10));
+
+  // Match employers to LCA sponsor history and re-apply the score boost (scores shown above
+  // are pre-boost). Employer-level evidence only; see 20261211120000_b2b_pipeline.sql.
+  const { data: matched, error: sponsorError } = await supabase.rpc('refresh_warn_sponsor_evidence');
+  if (sponsorError) console.warn(`Sponsor evidence refresh failed (leads are saved): ${sponsorError.message}`);
+  else console.log(`Sponsor evidence refreshed: ${matched} WARN leads matched to an LCA filer.`);
 }
 
 async function selfTest() {

@@ -124,7 +124,7 @@ export function createOutreachDeps(
 
     async markContacted(subject, campaign) {
       const { error } = subject.kind === 'lead'
-        ? await db.from('institutional_leads').update({ status: 'contacted', campaign, last_send_attempted_at: new Date().toISOString(), last_send_error: null }).eq('id', subject.id).eq('status', 'new')
+        ? await db.from('institutional_leads').update({ status: 'contacted', campaign, last_send_attempted_at: new Date().toISOString(), last_send_error: null }).eq('id', subject.id).in('status', ['new', 'researched'])
         : await db.from('prospects').update({ status: 'contacted' }).eq('id', subject.id).eq('status', 'new')
       if (error) throw new Error(`mark contacted: ${error.message}`)
     },
