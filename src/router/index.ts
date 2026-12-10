@@ -9,6 +9,7 @@ import { profileAPI } from '@/lib/profile'
 import { employerAPI } from '@/lib/employer'
 import { subscriptionAPI } from '@/lib/subscription'
 import { partnerPortalAPI, seatsFullFor } from '@/lib/partnerPortal'
+import { captureReferral } from '@/lib/referrals'
 import type { Profile } from '@/types/database'
 
 /** Single source of truth for routes that don't require authentication. */
@@ -37,6 +38,7 @@ export const publicPaths = [
   '/email-verified',
   '/unsubscribe',
   '/unsubscribe-success',
+  '/ambassadors/apply',
   '/employer/register',
   '/employer/login',
 ]
@@ -63,6 +65,7 @@ const adminPaths = [
   '/admin/revenue-recovery',
   '/admin/reply-classification',
   '/admin/email-approvals',
+  '/admin/referrals',
 ]
 
 /** Routes gated on an employer_accounts row instead of a profiles row - employers never
@@ -170,6 +173,25 @@ const router = createRouter({
       path: '/trial/:code',
       name: 'trial-invite',
       component: () => import('../views/TrialInvite.vue'),
+    },
+    {
+      // Referral link: keep the code with the first-touch attribution, count the click, and
+      // land on the home page tagged utm_source=referral.
+      path: '/r/:code',
+      redirect: (to) => {
+        captureReferral(String(to.params.code ?? ''))
+        return { path: '/', query: { utm_source: 'referral' } }
+      },
+    },
+    {
+      path: '/ambassadors/apply',
+      name: 'ambassador-apply',
+      component: () => import('../views/AmbassadorApply.vue'),
+    },
+    {
+      path: '/ambassador',
+      name: 'ambassador',
+      component: () => import('../views/Ambassador.vue'),
     },
     {
       path: '/s/:token',
@@ -371,6 +393,11 @@ const router = createRouter({
       component: () => import('../views/AdminEmailApprovals.vue'),
     },
     {
+      path: '/admin/referrals',
+      name: 'admin-referrals',
+      component: () => import('../views/AdminReferrals.vue'),
+    },
+    {
       path: '/partner',
       name: 'partner-portal',
       component: () => import('../views/PartnerPortal.vue'),
@@ -556,7 +583,8 @@ router.beforeEach(async (to) => {
 
   // Partner portal: any signed-in user may open it; the partner-portal edge function
   // decides what (if anything) they can see. No seeker onboarding for staff.
-  if (targetPath === '/partner' || targetPath === '/partner/report') {
+  // Same for the ambassador page (get_my_ambassador_summary decides).
+  if (targetPath === '/partner' || targetPath === '/partner/report' || targetPath === '/ambassador') {
     return true
   }
 

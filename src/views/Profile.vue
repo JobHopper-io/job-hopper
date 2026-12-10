@@ -24,6 +24,7 @@ import ResumeAdviceModal from '@/components/ResumeAdviceModal.vue'
 import PreferredLocationsInput from '@/components/PreferredLocationsInput.vue'
 import LocationRadiusInput from '@/components/LocationRadiusInput.vue'
 import TagInput from '@/components/TagInput.vue'
+import ReferralLinkCard from '@/components/ReferralLinkCard.vue'
 import { splitTagsField, joinTagsField } from '@/lib/tags'
 
 const route = useRoute()
@@ -732,6 +733,8 @@ watch(
             </template>
           </div>
         </div>
+
+        <ReferralLinkCard />
       </div>
     </div>
   </div>

@@ -5,6 +5,7 @@ import { onClickOutside } from '@vueuse/core'
 import type { AuthError } from '@supabase/supabase-js'
 import { authAPI, DEFAULT_PHONE_COUNTRY, getPhoneCountryOptions, validatePhoneNumber } from '@/lib/auth'
 import { MARKETING_EMAIL_WORDING_TEXT } from '@/lib/consent'
+import { storedReferralCode } from '@/lib/referrals'
 import type { CountryCode } from 'libphonenumber-js'
 import AuthSplitPanel from '@/components/auth/AuthSplitPanel.vue'
 import FormField from '@/components/auth/FormField.vue'
@@ -187,6 +188,7 @@ const handleCreateAccount = async () => {
       utmMedium,
       trialInviteCode,
       { marketingEmail: marketingConsent.value, sms: smsConsent.value },
+      storedReferralCode(),
     )
     if (signUpError) {
       const authErr = signUpError as AuthError & {
