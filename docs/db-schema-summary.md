@@ -177,6 +177,23 @@
 - **Key columns**: `canonical` (text), `aliases` (text array).
 - **Non‑obvious rules**: Loaded on each match run by edge functions; empty table is valid. Matching behavior is documented in `docs/job-matching-rules.md`.
 
+## Referrals (referral_codes, referrals, referral_rewards, ambassadors)
+
+### referral_codes, referral_clicks
+- **Meaning**: One public 8-character code per profile or per ambassador (links are `/r/CODE`), issued on first use (`get_my_referral()`, ambassador approval). `referral_clicks` counts link visits (anyone can add one, so it's indicative only).
+
+### referrals
+- **Meaning**: One row per referred profile (unique: only the first referral counts), written at signup by the `on_auth_user_created_record_referral` trigger from `raw_user_meta_data.referral_code`. `referrer_kind` is `user` or `ambassador`.
+- **Lifecycle** (`status`): `signed_up` → `paid` (first paid invoice, `first_paid_at`) → `eligible` (30+ days after first payment, no refund, not cancelled within 30 days, and a reward amount set for the kind) → `approved` / `rejected` (admin). `void` = refunded or cancelled within 30 days. `rejected_self` = self-referral, with the rule in `status_reason`: `same_profile` / `same_email` (gmail dots and +tags ignored, `referral_email_key()`) at signup; `same_stripe_customer` / `same_card` at first payment.
+- **Non‑obvious rules**: Eligibility is recomputed by `refresh_referral_eligibility()` whenever statuses are read (admin page, dashboard, ambassador page); there's no cron. `first_paid_at`, `cancelled_at` and `refunded_at` come from `stripe-webhook` (`invoice.paid` with an amount, `customer.subscription.deleted`, `charge.refunded`).
+
+### referral_rewards
+- **Meaning**: The admin decision on an eligible referral: who, when, and the amount at approval. Unique per referral and per referred profile. Payouts are manual. Amounts come from `growth_settings.referral_reward_amounts` (cents per kind, empty by default: nothing is payable).
+
+### ambassador_applications, ambassadors
+- **Meaning**: Public applications (`submit_ambassador_application()`, anon) reviewed on `/admin/referrals`. Approval creates the `ambassadors` row and its code; `profile_id` links on the ambassador's first visit to `/ambassador` signed in with the same confirmed email.
+- **Access**: every table here is service-role only; users go through the security-definer functions in migration `20261210120000_referrals.sql`.
+
 ## Function scheduling (scheduled_jobs)
 
 - **Meaning**: Table of jobs to run at a given time. The `run-scheduled-jobs` edge function is invoked every 15 minutes by pg_cron + pg_net, selects pending rows (up to a limit), and HTTP-invokes the target edge function with the stored payload. Only system/cron-designed edge functions (no user JWT) should be scheduled.
