@@ -302,3 +302,6 @@ port = 54437
 # Configure one of the supported backends: `postgres`, `bigquery`.
 backend = "postgres"
 
+
+[functions.resume-check]
+verify_jwt = false

@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4'
 import { sendEmail } from '../_shared/email.ts'
+import { purgeExpiredResumeCheckFiles } from '../_shared/resume-check.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -158,6 +159,17 @@ serve(async (req) => {
         })
       }
     }
+  }
+
+  // 1c. Delete Resume Check uploads older than 24 hours (free public /resume-check tool).
+  try {
+    const purged = await purgeExpiredResumeCheckFiles(supabase)
+    if (purged > 0) console.log('purged expired resume check files', { count: purged })
+  } catch (purgeError) {
+    // Auxiliary to the scheduler's own work; log and keep going, the next run retries.
+    console.error('Failed to purge expired resume check files', {
+      error: purgeError instanceof Error ? purgeError.message : String(purgeError),
+    })
   }
 
   // 2. Select pending jobs
