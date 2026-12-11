@@ -1,5 +1,6 @@
 // node --test scripts/generate-seo-pages.test.mjs
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
   MAX_JOB_AGE_DAYS,
@@ -144,4 +145,28 @@ test('sitemap lists only what it is given; robots points at it', () => {
   assert.match(robots, /^Sitemap: https:\/\/job-hopper.io\/sitemap.xml$/m);
   assert.match(robots, /^Disallow: \/admin$/m);
   assert.doesNotMatch(robots, /^Disallow: \/jobs/m);
+});
+
+test('below-threshold pages keep their URL and come back once they have enough jobs', () => {
+  const rows = [row('/jobs/operations/cleveland'), row('/jobs/operations/fort-worth')];
+  const fiveInCleveland = [1, 2, 3, 4, 5].map((i) => job(i));
+
+  let plan = planListingPages(rows, openJobsByPath(fiveInCleveland.slice(0, 4), NOW), NOW);
+  assert.deepEqual(plan.dropped, ['/jobs/operations/cleveland', '/jobs/operations/fort-worth']);
+
+  plan = planListingPages(rows, openJobsByPath(fiveInCleveland, NOW), NOW);
+  assert.deepEqual(plan.pages.map((p) => p.url_path), ['/jobs/operations/cleveland']);
+  assert.deepEqual(plan.dropped, ['/jobs/operations/fort-worth']);
+});
+
+test('netlify.toml: missing /jobs/* pages get a temporary, unforced redirect to the hub', async () => {
+  const toml = await readFile(new URL('../netlify.toml', import.meta.url), 'utf8');
+  const rules = toml.split('[[redirects]]').slice(1);
+  const rule = rules.find((r) => /from = "\/jobs\/\*"\s/.test(r));
+  assert.ok(rule, 'rule for /jobs/* exists');
+  assert.match(rule, /to = "\/jobs\/browse"/);
+  assert.match(rule, /status = 302/);
+  assert.doesNotMatch(rule, /force\s*=\s*true/);
+  const catchAll = rules.findIndex((r) => /from = "\/\*"/.test(r));
+  assert.ok(rules.indexOf(rule) < catchAll, 'precedes the SPA catch-all');
 });

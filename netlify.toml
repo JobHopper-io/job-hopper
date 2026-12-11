@@ -44,9 +44,11 @@
   status = 301
   force = true
 
-# A /jobs/{role}/{city} page that wasn't generated (fewer than 5 open jobs at build
-# time) goes to the hub instead of the SPA shell, so crawlers don't index an empty
-# app page. Unforced: generated pages (real files) are still served.
+# A /jobs/{role}/{city} page that wasn't generated (fewer than 5 recent open jobs at
+# build time) goes to the hub instead of the SPA shell, so crawlers don't index an empty
+# app page. 302 (temporary), never 301: the page keeps its URL (seo_pages.url_path) and
+# is served again by the first build where it has 5+ jobs. Unforced, so generated pages
+# (real files) always win. scripts/generate-seo-pages.test.mjs checks both.
 [[redirects]]
   from = "/jobs/*"
   to = "/jobs/browse"
