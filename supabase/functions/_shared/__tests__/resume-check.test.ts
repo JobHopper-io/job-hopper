@@ -152,7 +152,7 @@ function fakeAdmin(rows: { id: string; file_path: string; created_at: string }[]
     updated: [],
   }
   const admin = {
-    from: (_table: string) => ({
+    from: () => ({
       select: () => {
         const q = {
           not: () => q,
