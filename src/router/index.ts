@@ -42,6 +42,9 @@ export const publicPaths = [
   '/unsubscribe',
   '/unsubscribe-success',
   '/ambassadors/apply',
+  '/job-alerts',
+  '/job-alerts/confirm',
+  '/job-alerts/manage',
   '/employer/register',
   '/employer/login',
 ]
@@ -213,6 +216,21 @@ const router = createRouter({
       path: '/ambassador',
       name: 'ambassador',
       component: () => import('../views/Ambassador.vue'),
+    },
+    {
+      path: '/job-alerts',
+      name: 'job-alerts',
+      component: () => import('../views/JobAlerts.vue'),
+    },
+    {
+      path: '/job-alerts/confirm',
+      name: 'job-alerts-confirm',
+      component: () => import('../views/JobAlertsConfirm.vue'),
+    },
+    {
+      path: '/job-alerts/manage',
+      name: 'job-alerts-manage',
+      component: () => import('../views/JobAlertsManage.vue'),
     },
     {
       path: '/s/:token',

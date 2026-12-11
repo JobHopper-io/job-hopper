@@ -10,3 +10,8 @@ export const MARKETING_EMAIL_WORDING_TEXT =
   'Send me job search tips, product news and offers by email. Optional. Unsubscribe anytime.'
 
 export const SMS_WORDING_VERSION = 'sms_v1'
+
+/** /job-alerts opt-in (double opt-in: the consent row is written when the email is confirmed). */
+export const JOB_ALERTS_EMAIL_WORDING_VERSION = 'job_alerts_email_v1'
+export const JOB_ALERTS_EMAIL_WORDING_TEXT =
+  'Email me new jobs that match these preferences. You will get a confirmation email first. Unsubscribe anytime.'
