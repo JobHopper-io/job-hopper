@@ -83,9 +83,19 @@
   - UNIQUE(`profile_id`, `job_match_id`, `product_id`): at most one per-job purchase per job per profile; resume upgrade uses `job_match_id` null.
 - **Non‑obvious rules**:
   - Populated by webhook `checkout.session.completed` from one-time line items for products with `key IN ('resume_upgrade', 'per_job_resume_advice')`. For `per_job_resume_advice`, `job_match_id` is set from session metadata; for `resume_upgrade` it stays null.
-  - `improvements_text` stores plain-text LLM output: `freemium-resume-advice` awaits `fulfillResumeAdvice` (`_shared/resume-advice-fulfillment.ts`), which calls the LLM directly and sets `improvements_text`, `status = 'complete'`, `completed_at` (or `status = 'failed'` + `error_message` with a daily-credit refund).
-  - `status` enum: `pending` | `complete` | `cancelled`; default `pending`. `completed_at` set when fulfillment completes.
+  - `improvements_text` stores plain-text LLM output: `freemium-resume-advice` awaits `fulfillResumeAdvice` (`_shared/resume-advice-fulfillment.ts`), which calls the LLM directly and sets `improvements_text`, `status = 'complete'`, `completed_at` (or `status = 'failed'` + a user-facing `error_message`).
+  - `status` enum: `pending` | `complete` | `failed` | `cancelled`; default `pending`. `completed_at` set when fulfillment ends.
+  - Every failure is refunded by `refund_resume_advice()` (idempotent): the Core/Premium daily credit (`daily_usage_date`, cleared on refund) or the Free lifetime credit (`freemium_credit_held`, cleared on refund). A retry of a failed row that still holds its credit costs nothing; a retry of a refunded one consumes a fresh credit.
+  - `requested_at` is when the current attempt started (insert, and every time the row goes back to `pending`, via trigger). The `run-scheduled-jobs` sweeper fails and refunds rows still `pending` 10 minutes after `requested_at` (the worker died mid-request).
   - Only service_role (e.g. edge functions) writes; authenticated users can SELECT their own rows via RLS.
+
+### resume_checks
+- **Meaning**: One row per run of the free public Resume Reality Check (`/resume-check`, edge function `resume-check`). No account involved.
+- **Non‑obvious rules**:
+  - `ip_hash` is sha256 of the client IP, the per-IP rate-limit key (3 checks per 24h). The IP itself is never stored.
+  - The uploaded file sits in the private `resume-checks` storage bucket (5 MB, PDF/DOCX, no storage policies, so service role only) at `file_path`. `run-scheduled-jobs` deletes it 24h after upload and sets `file_path` null + `file_deleted_at`. The extracted text is never stored; `feedback` (jsonb: summary, skills, formatting, achievements, alignment) is.
+  - `email_normalized` / `email_captured_at` are set when the visitor gives an email to see full results (3 unlocks per email per 24h). `marketing_consent` mirrors the optional opt-in; an opt-in is also written to `consent_records` (source `resume_check`). No "not granted" row is written, so an opt-in given elsewhere is never revoked here.
+  - Service role only (RLS on, no grants). `resume_check_counts()` feeds `/admin/growth-dashboard`.
 
 ### freemium_settings
 - **Meaning**: Single-row table (`id = 1`) with platform-wide caps: `max_job_searches` (manual match runs for users without an active subscription), `max_resume_advice` (free per-job resume advice redemptions before Stripe checkout), and `max_premium_insights` (free Hiring Intel / hiring-contact lookups per profile before requiring the subscription add-on or waiting for quota).

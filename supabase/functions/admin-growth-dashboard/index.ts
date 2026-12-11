@@ -346,6 +346,14 @@ serve(async (req) => {
     const rr = (rrData ?? {}) as Partial<Record<'built' | 'ready' | 'too_few' | 'viewed' | 'clicked' | 'clicks' | 'signups', number>>
 
     // Closed-job checks (migration 20261130120000); counted whether hide_closed_jobs is on or not.
+    // Free Resume Reality Check funnel (migration 20261212130000).
+    const { data: rcData, error: rcError } = await supabaseAdminClient.rpc('resume_check_counts')
+    if (rcError) throw new Error(`Failed to load resume_check_counts: ${rcError.message}`)
+    const rc = (rcData ?? {}) as Partial<{
+      started: number; completed: number; failed: number; emails_captured: number
+      marketing_opt_ins: number; signups: number; paid: number; started_30d: number
+    }>
+
     const { data: cjData, error: cjError } = await supabaseAdminClient.rpc('closed_jobs_report')
     if (cjError) throw new Error(`Failed to load closed_jobs_report: ${cjError.message}`)
     const cj = (cjData ?? {}) as Partial<{
@@ -448,6 +456,16 @@ serve(async (req) => {
           clicked: rr.clicked ?? 0,
           clicks: rr.clicks ?? 0,
           signups: rr.signups ?? 0,
+        },
+        resumeCheck: {
+          started: rc.started ?? 0,
+          started30d: rc.started_30d ?? 0,
+          completed: rc.completed ?? 0,
+          failed: rc.failed ?? 0,
+          emailsCaptured: rc.emails_captured ?? 0,
+          marketingOptIns: rc.marketing_opt_ins ?? 0,
+          signups: rc.signups ?? 0,
+          paid: rc.paid ?? 0,
         },
         closedJobs: {
           checked: cj.checked ?? 0,

@@ -139,6 +139,20 @@ export interface GrowthDashboardReport {
     /** Profiles first-touched by the shortlist page (utm_campaign reverse_recruiting). */
     signups: number
   }
+  /** Free Resume Reality Check funnel (resume_check_counts). */
+  resumeCheck: {
+    started: number
+    started30d: number
+    completed: number
+    failed: number
+    /** Distinct emails that unlocked full results. */
+    emailsCaptured: number
+    marketingOptIns: number
+    /** Profiles with utm_source resume_check, or a captured email. */
+    signups: number
+    /** Of those signups, with an active subscription now. */
+    paid: number
+  }
   /** Background vacancy checks (check-job-vacancies), per job from its latest check. */
   closedJobs: {
     checked: number
