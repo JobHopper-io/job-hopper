@@ -362,6 +362,11 @@ serve(async (req) => {
     if (rrError) throw new Error(`Failed to load reverse_recruiting_funnel: ${rrError.message}`)
     const rr = (rrData ?? {}) as Partial<Record<'built' | 'ready' | 'too_few' | 'viewed' | 'clicked' | 'clicks' | 'signups', number>>
 
+    // Job alerts (migration 20261215120100): subscribers by status, sends, clicks, signups, paid.
+    const { data: jaData, error: jaError } = await supabaseAdminClient.rpc('job_alert_dashboard_counts')
+    if (jaError) throw new Error(`Failed to load job_alert_dashboard_counts: ${jaError.message}`)
+    const ja = (jaData ?? {}) as Partial<Record<'pending' | 'active' | 'unsubscribed' | 'alerts_sent' | 'jobs_sent' | 'clicks' | 'signups' | 'paid', number>>
+
     // Referrals (migration 20261210120000), by referrer kind; refreshes the 30-day rule first.
     const { data: refData, error: refError } = await supabaseAdminClient.rpc('referral_dashboard_counts')
     if (refError) throw new Error(`Failed to load referral_dashboard_counts: ${refError.message}`)
@@ -524,6 +529,16 @@ serve(async (req) => {
           clicked: rr.clicked ?? 0,
           clicks: rr.clicks ?? 0,
           signups: rr.signups ?? 0,
+        },
+        jobAlerts: {
+          pending: ja.pending ?? 0,
+          active: ja.active ?? 0,
+          unsubscribed: ja.unsubscribed ?? 0,
+          alertsSent: ja.alerts_sent ?? 0,
+          jobsSent: ja.jobs_sent ?? 0,
+          clicks: ja.clicks ?? 0,
+          signups: ja.signups ?? 0,
+          paid: ja.paid ?? 0,
         },
         referrals,
         b2bPipeline: {

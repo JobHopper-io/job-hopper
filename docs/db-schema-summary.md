@@ -230,6 +230,19 @@
 - **Meaning**: Public applications (`submit_ambassador_application()`, anon) reviewed on `/admin/referrals`. Approval creates the `ambassadors` row and its code; `profile_id` links on the ambassador's first visit to `/ambassador` signed in with the same confirmed email.
 - **Access**: every table here is service-role only; users go through the security-definer functions in migration `20261210120000_referrals.sql`.
 
+## Job alerts (job_alert_subscriptions, job_alert_sent_jobs, job_alert_signup_attempts)
+
+### job_alert_subscriptions
+- **Meaning**: One row per address that asked for job alerts at `/job-alerts` (no account needed): role, up to 5 locations, remote, `experience_level` (the `career_level` matching tier), `frequency` daily/weekly, first-touch UTMs.
+- **Lifecycle** (`status`): `pending` (confirm email sent; `confirm_token_hash` = sha256 of the emailed token, valid 72h) → `active` (`confirm_job_alert()`, which also writes the `job_alerts` consent grant and lifts an earlier marketing-scope unsubscribe of the address) → `unsubscribed`, set by a trigger whenever `suppressed_emails` gets a row for the address (alert footer link, manage page, bounces, complaints), with a `job_alerts` consent revoke. Opting in again goes back to `pending`.
+- **Non‑obvious rules**: `profile_id` is linked at signup by email (`on_auth_user_created_link_job_alerts`). Alerts are sent by `job-alerts-send` only while `growth_settings.job_alerts_auto_send` is on and template `job_alert_v1` is approved.
+
+### job_alert_sent_jobs, prospect_shortlists (alert rows)
+- **Meaning**: Every job ever emailed to a subscription (primary key subscription + job), so none is sent twice. Each alert's job snapshot is a `prospect_shortlists` row with `job_alert_subscription_id` set (instead of `prospect_id`; 3-8 jobs, 30-day expiry), so apply links reuse the shortlist click tracking (`shortlist_events`). `reverse_recruiting_funnel()` counts prospect rows only.
+
+### job_alert_signup_attempts
+- **Meaning**: Opt-in requests (hashed IP, address) for the per-IP and per-email daily limits.
+
 ## Function scheduling (scheduled_jobs)
 
 - **Meaning**: Table of jobs to run at a given time. The `run-scheduled-jobs` edge function is invoked every 15 minutes by pg_cron + pg_net, selects pending rows (up to a limit), and HTTP-invokes the target edge function with the stored payload. Only system/cron-designed edge functions (no user JWT) should be scheduled.

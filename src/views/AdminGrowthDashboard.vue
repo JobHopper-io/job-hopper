@@ -220,6 +220,25 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Job alerts
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          Public /job-alerts subscribers (double opt-in). All-time counts. Sending is off until
+          growth_settings.job_alerts_auto_send is on and the template is approved.
+        </p>
+        <table class="w-full text-sm">
+          <tbody>
+            <tr v-for="row in jobAlertRows" :key="row.label" class="border-t border-neutral-border first:border-t-0">
+              <th scope="row" class="py-2 pr-4 text-left font-normal text-brand-charcoal">{{ row.label }}</th>
+              <td class="py-2 pr-4 text-right tabular-nums font-medium text-brand-charcoal">{{ row.value.toLocaleString() }}</td>
+              <td class="py-2 text-xs text-neutral-muted">{{ row.hint }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Referrals
         </h2>
         <p class="text-sm text-neutral-body mb-5">
@@ -691,6 +710,18 @@ const reverseRecruitingRows = computed(() => {
     { label: 'Viewed', value: r.viewed, hint: 'shortlists opened at least once' },
     { label: 'Clicked', value: r.clicked, hint: `shortlists with an Apply click (${r.clicks} clicks)` },
     { label: 'Signups', value: r.signups, hint: 'utm_campaign reverse_recruiting' },
+  ]
+})
+
+const jobAlertRows = computed(() => {
+  const j = report.value?.jobAlerts
+  if (!j) return []
+  return [
+    { label: 'Active subscribers', value: j.active, hint: `${j.pending} pending confirmation, ${j.unsubscribed} unsubscribed` },
+    { label: 'Alerts sent', value: j.alertsSent, hint: `${j.jobsSent} jobs in total` },
+    { label: 'Apply clicks', value: j.clicks, hint: 'tracked through the shortlist click link' },
+    { label: 'Signups', value: j.signups, hint: 'same email as a subscriber, or utm_source job_alerts' },
+    { label: 'Paid', value: j.paid, hint: 'completed checkout after subscribing' },
   ]
 })
 
