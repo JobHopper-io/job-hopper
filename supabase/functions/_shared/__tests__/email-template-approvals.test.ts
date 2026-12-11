@@ -34,9 +34,10 @@ async function withEdited(target: Record<string, unknown>, field: string, value:
 
 Deno.test('registry: every recovery, institutional and campaign template (per variant), keyed like email_events.template_key', () => {
   const keys = TEMPLATE_REGISTRY.map((t) => t.key)
-  assertEquals(keys.length, 16 + 12 + 7 * 4 * 2 + 3 + 6 + 1)
+  assertEquals(keys.length, 16 + 12 + 7 * 4 * 2 + 3 + 6 + 1 + 7)
   assertEquals(keys.filter((k) => k.startsWith('call_script_')).sort(), ['call_script_career_partner', 'call_script_employer_layoff', 'call_script_international', 'call_script_job_seeker', 'call_script_recent_grad', 'call_script_university'])
   assertEquals(keys.filter((k) => k.startsWith('job_alert')), ['job_alert_v1'])
+  assertEquals(keys.filter((k) => k.startsWith('challenge_7day_')), [1, 2, 3, 4, 5, 6, 7].map((d) => `challenge_7day_d${d}`))
   assertEquals(keys.filter((k) => k.startsWith('proposal_')).sort(), ['proposal_career_partner', 'proposal_employer', 'proposal_university'])
   assertEquals(new Set(keys).size, keys.length)
   assertEquals(keys.filter((k) => k.startsWith('recovery_')).length, 16)
@@ -115,7 +116,7 @@ Deno.test('recovery hash covers the optional wording (role, offer, search counts
 Deno.test('seeded legacy approvals: exactly recovery s1 and institutional s1, at their current hashes', async () => {
   const sql = await Deno.readTextFile(new URL('../../../migrations/20261130130000_template_approvals.sql', import.meta.url))
   const seeded = [...sql.matchAll(/\('([a-z0-9_]+)', '([0-9a-f]{64})', '([^']*)'\)/g)].map((m) => ({ key: m[1], hash: m[2], note: m[3] }))
-  // Proposals (Day 12), call scripts (Day 6) and job alerts (Day 9) are new wording, so they start unapproved.
+  // Proposals (Day 12), call scripts (Day 6), job alerts (Day 9) and the 7-day challenge (Day 10) are new wording, so they start unapproved.
   const expected = TEMPLATE_REGISTRY.filter((t) => t.stage === 1 && t.variant === null && (t.kind === 'recovery' || t.kind === 'outreach')).map((t) => t.key)
   assertEquals(seeded.map((s) => s.key).sort(), expected.sort())
   for (const s of seeded) {
@@ -124,7 +125,7 @@ Deno.test('seeded legacy approvals: exactly recovery s1 and institutional s1, at
   }
   const approved = await approvedKeys(seeded.map((s) => approval(s.key, s.hash, { approved_by: null })))
   assertEquals([...approved].sort(), expected.sort())
-  for (const k of ['recovery_cancelled_s2', 'outreach_university_s2', 'outreach_find_your_next_job_s1_a', 'proposal_employer', 'job_alert_v1']) assertEquals(approved.has(k), false, k)
+  for (const k of ['recovery_cancelled_s2', 'outreach_university_s2', 'outreach_find_your_next_job_s1_a', 'proposal_employer', 'job_alert_v1', 'challenge_7day_d1']) assertEquals(approved.has(k), false, k)
 })
 
 // --- runners hold unapproved templates without stopping the sequence ---
