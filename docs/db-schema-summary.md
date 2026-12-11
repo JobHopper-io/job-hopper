@@ -183,6 +183,9 @@
 
 ## Referrals (referral_codes, referrals, referral_rewards, ambassadors)
 
+### qr_scans
+- **Meaning**: One row per visit to a printed QR code's `/go/<campaign>` link (`record_qr_scan()`, callable signed-out; malformed slugs ignored). Campaign → landing page lives in `src/lib/qrCampaigns.ts`, not the DB. Anyone can add a scan, so counts are indicative. Signups from a scan carry `utm_source = 'qr'` and `utm_campaign = <campaign>` on the profile. `organic_growth_counts()` (service role) aggregates it with SEO views and seo/qr/widget signups for `/admin/growth-dashboard`.
+
 ### referral_codes, referral_clicks
 - **Meaning**: One public 8-character code per profile or per ambassador (links are `/r/CODE`), issued on first use (`get_my_referral()`, ambassador approval). `referral_clicks` counts link visits (anyone can add one, so it's indicative only).
 
