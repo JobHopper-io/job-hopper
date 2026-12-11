@@ -45,6 +45,9 @@ export const publicPaths = [
   '/job-alerts',
   '/job-alerts/confirm',
   '/job-alerts/manage',
+  '/interview-check',
+  '/job-search-check',
+  '/jd-decoder',
   '/employer/register',
   '/employer/login',
 ]
@@ -231,6 +234,21 @@ const router = createRouter({
       path: '/job-alerts/manage',
       name: 'job-alerts-manage',
       component: () => import('../views/JobAlertsManage.vue'),
+    },
+    {
+      path: '/interview-check',
+      name: 'interview-check',
+      component: () => import('../views/InterviewCheck.vue'),
+    },
+    {
+      path: '/job-search-check',
+      name: 'job-search-check',
+      component: () => import('../views/JobSearchCheck.vue'),
+    },
+    {
+      path: '/jd-decoder',
+      name: 'jd-decoder',
+      component: () => import('../views/JdDecoder.vue'),
     },
     {
       path: '/s/:token',

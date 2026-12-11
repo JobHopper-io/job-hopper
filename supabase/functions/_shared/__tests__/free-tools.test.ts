@@ -13,7 +13,6 @@ import {
 import { createFreeToolsHandler, type FreeToolsDeps, type StoredRun } from '../free-tools-handler.ts'
 import { CHALLENGE_DAYS, renderChallengeDay } from '../job-search-challenge.ts'
 import { templateByKey } from '../email-template-registry.ts'
-import type { ChatMessage } from '../llm.ts'
 
 const NOW = new Date('2026-12-16T12:00:00Z')
 const RUN_ID = '11111111-1111-4111-8111-111111111111'
@@ -83,7 +82,7 @@ Deno.test('jd decoder: the AI never adds sponsorship content; quotes come from t
   assertEquals(r.summary, 'A junior analytics role.')
   assertEquals(r.must_haves, ['SQL', 'Python'])
   assertEquals(r.sponsorship_quotes, [])
-  const { sponsorship_quotes: _q, ...aiParts } = r
+  const aiParts = [r.summary, r.must_haves, r.nice_to_haves, r.hidden_requirements, r.red_flags]
   assertFalse(JSON.stringify(aiParts).match(/sponsor|visa/i))
 })
 
@@ -127,7 +126,7 @@ function fake(over: Partial<FreeToolsDeps> = {}, run: Partial<StoredRun> = {}) {
     updateRun: (_id, patch) => { calls.updates.push(patch); Object.assign(stored, patch); return Promise.resolve() },
     recentUnlocks: () => Promise.resolve(0),
     recordMarketingConsent: (email) => { calls.consents.push(email); return Promise.resolve() },
-    llm: (_m: ChatMessage[]) => {
+    llm: () => {
       calls.llm++
       return Promise.resolve({ ok: true as const, content: JSON.stringify({ questions: ['a?', 'b?', 'c?'] }) })
     },
