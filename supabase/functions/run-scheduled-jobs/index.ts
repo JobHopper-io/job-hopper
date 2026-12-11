@@ -117,8 +117,8 @@ serve(async (req) => {
     )
   }
 
-  // 1b. Recover stale "pending" resume_products. Aged off created_at because the table
-  // has no started_at; fulfillment begins immediately after the row is created.
+  // 1b. Recover stale "pending" resume_products. Aged off requested_at, which restarts on
+  // every attempt (a retry reuses the failed row, so created_at can be days old).
   const resumeStaleThreshold = new Date(
     Date.now() - RESUME_STALE_MINUTES * 60 * 1000,
   ).toISOString()
@@ -127,14 +127,12 @@ serve(async (req) => {
     .from('resume_products')
     .update({
       status: 'failed',
-      error_message: truncate(
-        `Fulfillment did not complete within ${RESUME_STALE_MINUTES} minutes; the worker was likely terminated mid-request`,
-        ERROR_MESSAGE_MAX_LENGTH,
-      ),
+      // Shown to the user as-is. The worker was most likely terminated mid-request.
+      error_message: 'Resume advice took too long and was stopped. Your credit was returned; please try again.',
       completed_at: now,
     })
     .eq('status', 'pending')
-    .lt('created_at', resumeStaleThreshold)
+    .lt('requested_at', resumeStaleThreshold)
     .select('id')
 
   if (resumeStaleError) {
@@ -147,14 +145,14 @@ serve(async (req) => {
       count: sweptResumeRows?.length ?? 0,
       staleMinutes: RESUME_STALE_MINUTES,
     })
-    // Reverse the Core/Premium daily credit each swept row held (no-op for free-tier rows).
-    // These rows' workers died mid-fulfillment, so markResumeProductFailed never ran.
+    // Give back the credit each swept row held (daily or Free lifetime). These rows'
+    // workers died mid-fulfillment, so markResumeProductFailed never ran.
     for (const swept of sweptResumeRows ?? []) {
-      const { error: refundError } = await supabase.rpc('refund_daily_resume_advice', {
+      const { error: refundError } = await supabase.rpc('refund_resume_advice', {
         p_resume_product_id: swept.id,
       })
       if (refundError) {
-        console.error('Failed to refund daily resume credit for swept row', {
+        console.error('Failed to refund resume credit for swept row', {
           resumeProductId: swept.id,
           error: refundError.message,
         })
