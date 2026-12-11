@@ -2,10 +2,14 @@
 //
 // Static SEO page generator.
 //
-// Runs at Netlify build time, AFTER `vite build`. Reads whatever is currently
-// in the `seo_pages` Supabase table (populated independently by n8n) and writes
-// one crawlable static HTML file per indexed row into `dist/<url_path>/index.html`,
-// then writes `dist/sitemap.xml`.
+// Runs at Netlify build time, AFTER `vite build`. Reads the `seo_pages` table
+// (page list + text, populated independently by n8n) and the currently open jobs
+// (job_hopper_live, closed_at is null), and writes one crawlable static HTML file
+// per page into `dist/<url_path>/index.html`, then `dist/sitemap.xml` and
+// `dist/robots.txt`. Listing pages are generated only with MIN_OPEN_JOBS+ open
+// jobs, list only open jobs, and fall back to plain template text when the
+// stored text is stale (its counts would be wrong). Missing pages redirect to
+// the hub (netlify.toml).
 //
 // This file touches NOTHING in the data pipeline. It is display-only.
 //
@@ -150,6 +154,134 @@ export function relatedPages(row, allRows, max = 5) {
 }
 
 // --------------------------------------------------------------------------
+// Live open-job data (job_hopper_live, closed_at is null)
+// --------------------------------------------------------------------------
+
+/** A listing page needs at least this many currently open jobs to be generated. */
+export const MIN_OPEN_JOBS = 5;
+/** Stored page text older than this is replaced by the plain template (its counts are stale). */
+export const STALE_TEXT_DAYS = 30;
+/** Most recent open jobs shown on a page. */
+export const LISTINGS_PER_PAGE = 10;
+
+/** "Fort Worth" -> "fort-worth". Same shape as the url_path segments in seo_pages. */
+export function slugify(value) {
+  return String(value ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** "Cleveland, OH 44104" -> "Cleveland, OH" (drops a trailing ZIP). */
+export function displayLocation(location) {
+  return String(location ?? '').replace(/\s+\d{5}(-\d{4})?$/, '').trim();
+}
+
+/** The listing pages a job belongs to: /jobs/{role} and /jobs/{role}/{city}. */
+export function jobUrlPaths(job) {
+  const role = slugify(job.role_category);
+  if (!role) return [];
+  const paths = [`/jobs/${role}`];
+  const city = slugify(String(job.location ?? '').split(',')[0]);
+  if (city) paths.push(`/jobs/${role}/${city}`);
+  return paths;
+}
+
+/** Group open jobs by listing url_path. Closed jobs are dropped here too, whatever the query did. */
+export function openJobsByPath(jobs) {
+  const byPath = new Map();
+  for (const job of jobs) {
+    if (job.closed_at) continue;
+    for (const path of jobUrlPaths(job)) {
+      if (!byPath.has(path)) byPath.set(path, []);
+      byPath.get(path).push(job);
+    }
+  }
+  return byPath;
+}
+
+function formatPostedDate(value) {
+  const d = value ? new Date(value) : null;
+  return d && !Number.isNaN(d.getTime())
+    ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+    : '';
+}
+
+function mostCommon(values) {
+  const counts = new Map();
+  for (const v of values) if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
+
+/**
+ * Plain page text from the url_path and the live count. Used when the stored
+ * (n8n-generated) text is missing or older than STALE_TEXT_DAYS.
+ */
+export function templateText(urlPath, jobs, now = new Date()) {
+  const [, roleSlug, citySlug] = urlPath.split('/').filter(Boolean);
+  const role = humanizeSegment(roleSlug ?? '');
+  const place = citySlug
+    ? mostCommon(jobs.map((j) => displayLocation(j.location))) ?? humanizeSegment(citySlug)
+    : null;
+  const where = place ? ` in ${place}` : '';
+  const month = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const n = jobs.length;
+  return {
+    h1: `${role} Jobs${where}`,
+    meta_description: `${n} open ${role.toLowerCase()} jobs${where}, updated ${month}. See current listings and get matched on Job-Hopper.`,
+    intro_copy: `${n} ${role.toLowerCase()} roles${where} are open right now. Here are the most recent.`,
+  };
+}
+
+/**
+ * Turn stored seo_pages listing rows into renderable rows backed by live data.
+ * Only rows with at least MIN_OPEN_JOBS open jobs are returned in `pages`; the
+ * rest are in `dropped` (not generated, not in the sitemap, not linked).
+ */
+export function planListingPages(rows, jobsByPath, now = new Date()) {
+  const pages = [];
+  const dropped = [];
+  const staleBefore = now.getTime() - STALE_TEXT_DAYS * 86400000;
+  for (const row of rows) {
+    const jobs = jobsByPath.get(row.url_path) ?? [];
+    if (jobs.length < MIN_OPEN_JOBS) {
+      dropped.push(row.url_path);
+      continue;
+    }
+    const generatedAt = row.last_generated ? new Date(row.last_generated).getTime() : NaN;
+    const fresh = generatedAt >= staleBefore && row.h1 && row.meta_description && row.intro_copy;
+    const text = fresh ? row : templateText(row.url_path, jobs, now);
+    const newest = [...jobs]
+      .sort((a, b) => String(b.posted_date ?? '').localeCompare(String(a.posted_date ?? '')))
+      .slice(0, LISTINGS_PER_PAGE);
+    pages.push({
+      ...row,
+      h1: text.h1,
+      meta_description: text.meta_description,
+      intro_copy: text.intro_copy,
+      job_count: jobs.length,
+      sample_listings: newest.map((j) => ({
+        title: j.job_title,
+        company: j.company_name,
+        location: displayLocation(j.location),
+        posted_date: j.posted_date,
+      })),
+      last_generated: now.toISOString(),
+    });
+  }
+  return { pages, dropped };
+}
+
+/** Signup link tagged as SEO traffic (relative links stay relative). */
+export function seoSignupUrl(signupUrl) {
+  const base = 'https://relative.invalid';
+  const url = new URL(signupUrl, base);
+  url.searchParams.set('utm_source', 'seo');
+  url.searchParams.set('utm_medium', 'organic');
+  return url.origin === base ? `${url.pathname}${url.search}` : url.href;
+}
+
+// --------------------------------------------------------------------------
 // Template selection
 // --------------------------------------------------------------------------
 
@@ -180,7 +312,8 @@ export function pickTemplate(row) {
 function listingCard(listing) {
   const title = escapeHtml(listing?.title ?? '');
   const company = escapeHtml(listing?.company ?? '');
-  const posted = escapeHtml(listing?.posted_date ?? '');
+  const location = escapeHtml(listing?.location ?? '');
+  const posted = escapeHtml(formatPostedDate(listing?.posted_date));
   const signal = listing?.sponsorship_signal;
   const signalHtml = signal
     ? `<span class="card-signal">Sponsorship: ${escapeHtml(signal)}</span>`
@@ -189,6 +322,7 @@ function listingCard(listing) {
           <h3 class="card-title">${title}</h3>
           <div class="card-meta">
             <span class="card-company">${company}</span>
+            ${location ? `<span class="card-location">${location}</span>` : ''}
             ${posted ? `<span class="card-posted">Posted ${posted}</span>` : ''}
             ${signalHtml}
           </div>
@@ -653,6 +787,28 @@ ${urls}
 `;
 }
 
+/** Public SPA pages listed in the sitemap next to the generated pages. */
+export const MARKETING_PATHS = [
+  '/',
+  '/how-it-works',
+  '/pricing',
+  '/faq',
+  '/international-students',
+  '/universities',
+  '/career-coaches',
+  '/about',
+];
+
+/** robots.txt: crawl everything public, keep app-only and redirect paths out. */
+export function buildRobots(siteUrl) {
+  const disallow = ['/admin', '/dashboard', '/onboarding', '/profile', '/billing', '/job/', '/s/', '/r/', '/go/', '/unsubscribe'];
+  return `User-agent: *
+${disallow.map((p) => `Disallow: ${p}`).join('\n')}
+
+Sitemap: ${absoluteUrl(siteUrl, '/sitemap.xml')}
+`;
+}
+
 // --------------------------------------------------------------------------
 // Main
 // --------------------------------------------------------------------------
@@ -684,16 +840,39 @@ async function main() {
     throw new Error(`Failed to query seo_pages: ${error.message}`);
   }
 
+  // Listing pages are rebuilt from currently open jobs: the stored job_count and
+  // sample_listings are a snapshot from whenever n8n last ran, and may list closed jobs.
+  const openJobs = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error: jobsError } = await supabase
+      .from('job_hopper_live')
+      .select('id, job_title, company_name, location, role_category, posted_date, closed_at')
+      .is('closed_at', null)
+      .order('id')
+      .range(from, from + 999);
+    if (jobsError) throw new Error(`Failed to query job_hopper_live: ${jobsError.message}`);
+    openJobs.push(...data);
+    if (data.length < 1000) break;
+  }
+  const allRows = rows ?? [];
+  const { pages: listingPages, dropped } = planListingPages(
+    allRows.filter((r) => (r.page_type ?? 'listing') === 'listing'),
+    openJobsByPath(openJobs),
+  );
+  console.log(
+    `${openJobs.length} open jobs; ${listingPages.length} listing page(s) with ${MIN_OPEN_JOBS}+ open jobs, ${dropped.length} below the threshold (not generated).`,
+  );
+
   // SIGNUP_URL decouples the CTA from this origin (the app may live elsewhere).
   // Optional: fall back to a relative /register, but warn so the fallback is visible.
   const signupUrl = process.env.SIGNUP_URL;
   if (!signupUrl) {
     console.warn('WARNING: SIGNUP_URL is unset; CTA falling back to relative "/register".');
   }
-  const ctaHref = signupUrl || '/register';
+  const ctaHref = seoSignupUrl(signupUrl || '/register');
   const pageViewEndpoint = `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/log-seo-page-view`;
 
-  const pages = rows ?? [];
+  const pages = [...listingPages, ...allRows.filter((r) => r.page_type === 'content')];
   console.log(`Generating ${pages.length} indexed SEO page(s)...`);
 
   const generated = [];
@@ -745,8 +924,10 @@ async function main() {
   // generated pages are listed (skipped rows have no file to serve), plus
   // the hub page itself.
   const hubRow = { url_path: HUB_URL_PATH, last_generated: new Date().toISOString() };
-  const sitemap = buildSitemap([...generated, hubRow], siteUrl);
+  const marketingRows = MARKETING_PATHS.map((url_path) => ({ url_path }));
+  const sitemap = buildSitemap([...marketingRows, ...generated, hubRow], siteUrl);
   await writeFile(join(DIST_DIR, 'sitemap.xml'), sitemap, 'utf8');
+  await writeFile(join(DIST_DIR, 'robots.txt'), buildRobots(siteUrl), 'utf8');
 
   console.log(
     `SEO generation complete: ${generated.length} generated, ${skipped.length} skipped.` +
