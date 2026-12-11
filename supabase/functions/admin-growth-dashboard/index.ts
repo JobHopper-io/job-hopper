@@ -345,6 +345,29 @@ serve(async (req) => {
     if (rrError) throw new Error(`Failed to load reverse_recruiting_funnel: ${rrError.message}`)
     const rr = (rrData ?? {}) as Partial<Record<'built' | 'ready' | 'too_few' | 'viewed' | 'clicked' | 'clicks' | 'signups', number>>
 
+    // Referrals (migration 20261210120000), by referrer kind; refreshes the 30-day rule first.
+    const { data: refData, error: refError } = await supabaseAdminClient.rpc('referral_dashboard_counts')
+    if (refError) throw new Error(`Failed to load referral_dashboard_counts: ${refError.message}`)
+    type ReferralCounts = {
+      clicks: number; signups: number; paid: number; cancelled: number; rejected_self: number
+      eligible: number; approved: number; reward_amount_set: boolean
+    }
+    const referralCounts = (refData ?? {}) as Partial<Record<'user' | 'ambassador', ReferralCounts>>
+    const referrals = (['user', 'ambassador'] as const).map((kind) => {
+      const r = referralCounts[kind]
+      return {
+        kind,
+        clicks: r?.clicks ?? 0,
+        signups: r?.signups ?? 0,
+        paid: r?.paid ?? 0,
+        cancelled: r?.cancelled ?? 0,
+        rejectedSelf: r?.rejected_self ?? 0,
+        eligible: r?.eligible ?? 0,
+        approved: r?.approved ?? 0,
+        rewardAmountSet: r?.reward_amount_set ?? false,
+      }
+    })
+
     // Closed-job checks (migration 20261130120000); counted whether hide_closed_jobs is on or not.
     const { data: cjData, error: cjError } = await supabaseAdminClient.rpc('closed_jobs_report')
     if (cjError) throw new Error(`Failed to load closed_jobs_report: ${cjError.message}`)
@@ -449,6 +472,7 @@ serve(async (req) => {
           clicks: rr.clicks ?? 0,
           signups: rr.signups ?? 0,
         },
+        referrals,
         closedJobs: {
           checked: cj.checked ?? 0,
           open: cj.open ?? 0,

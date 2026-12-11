@@ -175,6 +175,38 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Referrals
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          People who signed up through a referral link (/r/CODE), by who shared it. All-time counts.
+          A reward becomes eligible 30 days after the first payment with no refund or cancellation,
+          and only once a reward amount is set; approve it on
+          <router-link to="/admin/referrals" class="text-brand-primary hover:underline">Referrals</router-link>.
+        </p>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="text-left text-xs text-neutral-muted">
+                <th scope="col" class="py-2 pr-4 font-medium">Metric</th>
+                <th scope="col" class="py-2 pr-4 text-right font-medium">Users</th>
+                <th scope="col" class="py-2 pr-4 text-right font-medium">Ambassadors</th>
+                <th scope="col" class="py-2 font-medium"><span class="sr-only">Notes</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in referralRows" :key="row.label" class="border-t border-neutral-border">
+                <th scope="row" class="py-2 pr-4 text-left font-normal text-brand-charcoal">{{ row.label }}</th>
+                <td class="py-2 pr-4 text-right tabular-nums font-medium text-brand-charcoal">{{ row.user.toLocaleString() }}</td>
+                <td class="py-2 pr-4 text-right tabular-nums font-medium text-brand-charcoal">{{ row.ambassador.toLocaleString() }}</td>
+                <td class="py-2 text-xs text-neutral-muted">{{ row.hint }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Closed jobs
         </h2>
         <p class="text-sm text-neutral-body mb-5">
@@ -460,6 +492,29 @@ const reverseRecruitingRows = computed(() => {
     { label: 'Viewed', value: r.viewed, hint: 'shortlists opened at least once' },
     { label: 'Clicked', value: r.clicked, hint: `shortlists with an Apply click (${r.clicks} clicks)` },
     { label: 'Signups', value: r.signups, hint: 'utm_campaign reverse_recruiting' },
+  ]
+})
+
+const referralRows = computed(() => {
+  const list = report.value?.referrals
+  if (!list) return []
+  const user = list.find((r) => r.kind === 'user')
+  const amb = list.find((r) => r.kind === 'ambassador')
+  if (!user || !amb) return []
+  const amountHint = (set: boolean) => (set ? 'set' : 'not set')
+  return [
+    { label: 'Link clicks', user: user.clicks, ambassador: amb.clicks, hint: 'visits to /r/CODE; indicative only' },
+    { label: 'Signups', user: user.signups, ambassador: amb.signups, hint: 'excludes self-referrals' },
+    { label: 'Paid', user: user.paid, ambassador: amb.paid, hint: 'first paid invoice' },
+    { label: 'Cancelled', user: user.cancelled, ambassador: amb.cancelled, hint: 'subscription ended' },
+    { label: 'Rejected as self-referral', user: user.rejectedSelf, ambassador: amb.rejectedSelf, hint: 'same person, email, Stripe customer or card' },
+    {
+      label: 'Eligible rewards',
+      user: user.eligible,
+      ambassador: amb.eligible,
+      hint: `waiting for approval; reward amount: users ${amountHint(user.rewardAmountSet)}, ambassadors ${amountHint(amb.rewardAmountSet)}`,
+    },
+    { label: 'Approved rewards', user: user.approved, ambassador: amb.approved, hint: 'paid out by hand' },
   ]
 })
 

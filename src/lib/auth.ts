@@ -101,6 +101,8 @@ export const authAPI = {
     trialInviteCode?: string,
     /** Signup checkboxes. Recorded in consent_records by the record_signup_consent trigger. */
     consent?: { marketingEmail: boolean; sms: boolean },
+    /** From a /r/CODE link. Recorded in referrals by the record_signup_referral trigger. */
+    referralCode?: string,
   ) {
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -117,6 +119,7 @@ export const authAPI = {
           utm_campaign: utmCampaign || null,
           utm_medium: utmMedium || null,
           trial_invite_code: trialInviteCode || null,
+          referral_code: referralCode || null,
           ...(consent
             ? {
                 marketing_email_consent: consent.marketingEmail,

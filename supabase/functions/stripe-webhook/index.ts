@@ -13,6 +13,7 @@ import {
 import { getTransactionalFooterLinks } from '../_shared/unsubscribe-token.ts'
 import { markCheckoutCompleted, markCheckoutExpired } from '../_shared/checkout-attempts.ts'
 import { cancellationPatch } from '../_shared/subscription-cancellation.ts'
+import { recordReferralCancellation, recordReferralPayment, recordReferralRefund } from '../_shared/referrals.ts'
 
 const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') || '', {
   apiVersion: '2023-10-16',
@@ -152,6 +153,7 @@ serve(async (req) => {
       'customer.subscription.updated',
       'customer.subscription.deleted',
       'invoice.paid',
+      'charge.refunded',
     ])
 
     // Idempotency: Stripe redelivers on timeouts/5xx; never re-run side effects (emails,
@@ -685,6 +687,11 @@ serve(async (req) => {
           hadLocalRow: Boolean(deletedSub?.profile_id),
         })
 
+        if (deletedSub?.profile_id) {
+          // Before the email: a failure here returns 500 and the redelivery doesn't double-send.
+          await recordReferralCancellation(supabaseAdmin, deletedSub.profile_id, stripeSub.ended_at ?? stripeSub.canceled_at ?? event.created)
+        }
+
         if (!deletedSub?.profile_id) {
           console.warn(`${LOG_PREFIX} customer.subscription.deleted: no subscriptions row with profile_id`, {
             stripeSubscriptionId: stripeSub.id,
@@ -732,16 +739,20 @@ serve(async (req) => {
       case 'invoice.paid': {
         // University licenses are pay-first (org_accounts 'pending_payment'): the first
         // paid invoice turns the seats on. A no-op for every other invoice.
+        // Also the referred person's first payment for referrals.
         const invoice = event.data.object as Stripe.Invoice
         const stripeSubscriptionId = typeof invoice.subscription === 'string' ? invoice.subscription : invoice.subscription?.id
         if (!stripeSubscriptionId) break
         const { data: paidSub, error: paidSubError } = await supabaseAdmin
           .from('subscriptions')
-          .select('id')
+          .select('id, profile_id')
           .eq('stripe_subscription_id', stripeSubscriptionId)
           .maybeSingle()
         assertOk(paidSubError, 'invoice.paid: load subscription')
         if (!paidSub) break
+        if (paidSub.profile_id) {
+          await recordReferralPayment(supabaseAdmin, stripe, paidSub.profile_id, invoice, event.created)
+        }
         const { data: activated, error: activateError } = await supabaseAdmin
           .from('org_accounts')
           .update({ status: 'active' })
@@ -752,6 +763,13 @@ serve(async (req) => {
         if (activated?.length) {
           console.log(`${LOG_PREFIX} invoice.paid: license activated`, { orgAccounts: activated })
         }
+        break
+      }
+
+      case 'charge.refunded': {
+        const charge = event.data.object as Stripe.Charge
+        const customerId = typeof charge.customer === 'string' ? charge.customer : charge.customer?.id ?? null
+        await recordReferralRefund(supabaseAdmin, customerId, event.created)
         break
       }
 

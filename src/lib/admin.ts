@@ -139,6 +139,22 @@ export interface GrowthDashboardReport {
     /** Profiles first-touched by the shortlist page (utm_campaign reverse_recruiting). */
     signups: number
   }
+  /** Referral program by referrer kind (user links vs ambassadors). Rejected self-referrals are
+   * only counted in rejectedSelf. */
+  referrals: {
+    kind: 'user' | 'ambassador'
+    /** Visits to /r/CODE. Anyone can trigger one, so treat it as indicative. */
+    clicks: number
+    signups: number
+    paid: number
+    cancelled: number
+    rejectedSelf: number
+    /** Paid 30+ days, no refund, still subscribed, reward amount set; waiting for an admin. */
+    eligible: number
+    approved: number
+    /** growth_settings.referral_reward_amounts has an amount for this kind. */
+    rewardAmountSet: boolean
+  }[]
   /** Background vacancy checks (check-job-vacancies), per job from its latest check. */
   closedJobs: {
     checked: number
