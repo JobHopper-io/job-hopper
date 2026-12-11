@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onUnmounted, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onUnmounted, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/user'
@@ -7,6 +7,7 @@ import type { MatchedJob } from '@/lib/jobs'
 import type { JobSnapshot } from '@/lib/applications'
 import type { ApplicationStatus, PremiumInsightsOrgChoice, ResumeProduct } from '@/types/database'
 import { resumeProductsAPI } from '@/lib/resumeProducts'
+import { adviceFailureText, watchAdviceUntilTerminal } from '@/lib/resumeAdviceWatch'
 import { premiumInsightsAPI, premiumInsightsFreemiumReassurance } from '@/lib/premiumInsights'
 import { mapPremiumInsightsClientError } from '@/lib/premiumInsightsErrors'
 import { formatPayRange, formatEmploymentType } from '@/lib/formatJob'
@@ -111,31 +112,39 @@ const adviceLoading = ref(false)
 const adviceError = ref<string | null>(null)
 const adviceModalOpen = ref(false)
 
-// Fulfillment is async: the row reaches a terminal status later, via the n8n callback or
-// the stale-row sweeper. Poll past the sweeper's 10-min threshold so a stuck row resolves
-// to 'failed' on screen instead of the old bounded loop giving up mid-generation (~112s).
-// Only emit refresh-advice at terminal, to avoid hammering the dashboard with reloads.
-const ADVICE_POLL_INTERVAL_MS = 3000
-const ADVICE_POLL_TIMEOUT_MS = 12 * 60 * 1000
+// Watch the advice row until it is terminal (no deadline: the server always ends it, and a
+// stuck row is failed + refunded by the sweeper). Only emit refresh-advice at terminal, to
+// avoid hammering the dashboard with reloads.
 let advicePollCancelled = false
-
-function isTerminalAdviceStatus(status: ResumeProduct['status'] | undefined): boolean {
-  return status === 'complete' || status === 'failed' || status === 'cancelled'
-}
+let advicePollActive = false
+const adviceSlow = ref(false)
 
 async function pollAdviceUntilTerminal(matchId: string) {
-  const deadline = Date.now() + ADVICE_POLL_TIMEOUT_MS
-  while (!advicePollCancelled && Date.now() < deadline) {
-    const { data: row } = await resumeProductsAPI.getTailoringPurchaseForMatch(matchId)
-    if (advicePollCancelled) return
-    if (isTerminalAdviceStatus(row?.status)) {
-      emit('refresh-advice')
-      return
-    }
-    await new Promise((r) => setTimeout(r, ADVICE_POLL_INTERVAL_MS))
+  if (advicePollActive) return
+  advicePollActive = true
+  adviceSlow.value = false
+  try {
+    await watchAdviceUntilTerminal(matchId, {
+      isCancelled: () => advicePollCancelled,
+      load: (id) => resumeProductsAPI.getTailoringPurchaseForMatch(id),
+      onSlow: () => {
+        adviceSlow.value = true
+      },
+    })
+    if (!advicePollCancelled) emit('refresh-advice')
+  } finally {
+    advicePollActive = false
   }
-  if (!advicePollCancelled) emit('refresh-advice')
 }
+
+// A generation started earlier (another tab, a reload, a dropped request) is still watched.
+watch(
+  () => props.advicePurchase?.status,
+  (status) => {
+    if (status === 'pending') void pollAdviceUntilTerminal(props.job.matchId)
+  },
+  { immediate: true },
+)
 
 onUnmounted(() => {
   advicePollCancelled = true
@@ -220,16 +229,18 @@ const showResumeAdviceButton = computed(() => {
 
 const adviceFailed = computed(() => props.advicePurchase?.status === 'failed')
 
-const adviceErrorMessage = computed<string | null>(() => {
-  const p = props.advicePurchase
-  if (p?.status !== 'failed') return null
-  return p.error_message?.trim() || 'Resume advice could not be generated.'
-})
+const adviceErrorMessage = computed<string | null>(() =>
+  props.advicePurchase?.status === 'failed' ? adviceFailureText(props.advicePurchase) : null,
+)
 
 const adviceStatusText = computed<string | null>(() => {
   const p = props.advicePurchase
   if (!p || p.status === 'cancelled') return null
-  if (p.status === 'pending') return 'Generating resume advice'
+  if (p.status === 'pending') {
+    return adviceSlow.value
+      ? 'Still generating resume advice. This can take a few minutes.'
+      : 'Generating resume advice'
+  }
   return null
 })
 

@@ -225,6 +225,13 @@ export const resumeProductsAPI = {
     }>('freemium-resume-advice', { body: { job_match_id: matchId } })
 
     if (fnError) {
+      // The request can die (timeout, dropped worker) after the row was created. If the row is
+      // pending, generation is still underway (or the sweeper will fail and refund it): treat
+      // it as started so the caller keeps watching, instead of showing a false error.
+      const { data: row } = await resumeProductsAPI.getTailoringPurchaseForMatch(matchId)
+      if (row?.status === 'pending' || row?.status === 'complete') {
+        return { data: { freemium: true }, error: null }
+      }
       return { data: null, error: new Error(await extractFunctionErrorMessage(fnError)) }
     }
     if (fnData && typeof fnData === 'object' && 'error' in fnData && fnData.error) {
