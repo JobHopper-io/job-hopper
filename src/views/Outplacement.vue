@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { partnerLeadsAPI } from '@/lib/partnerLeads'
+import { INQUIRY_TIMELINES, partnerLeadsAPI, type InquiryTimeline } from '@/lib/partnerLeads'
 
-const formData = ref({
+const emptyForm = () => ({
+  orgType: 'employer' as 'employer' | 'career_partner',
   organizationName: '',
   email: '',
   name: '',
   title: '',
+  layoffSize: null as number | null,
+  employeeCount: null as number | null,
+  timeline: '' as InquiryTimeline | '',
 })
+const formData = ref(emptyForm())
 
 const isSubmitting = ref(false)
 const isSubmitted = ref(false)
@@ -17,12 +22,18 @@ const handleSubmit = async () => {
   isSubmitting.value = true
   submitError.value = null
 
+  const f = formData.value
   const { error } = await partnerLeadsAPI.submit({
-    organizationName: formData.value.organizationName.trim(),
-    category: 'employer',
-    email: formData.value.email.trim(),
-    name: formData.value.name.trim(),
-    title: formData.value.title.trim(),
+    organizationName: f.organizationName.trim(),
+    category: f.orgType,
+    email: f.email.trim(),
+    name: f.name.trim(),
+    title: f.title.trim(),
+    inquiry: {
+      layoffSize: f.layoffSize || null,
+      employeeCount: f.employeeCount || null,
+      timeline: f.timeline || null,
+    },
   })
 
   isSubmitting.value = false
@@ -31,7 +42,7 @@ const handleSubmit = async () => {
     return
   }
   isSubmitted.value = true
-  formData.value = { organizationName: '', email: '', name: '', title: '' }
+  formData.value = emptyForm()
 }
 
 const valuePoints = [
@@ -123,6 +134,22 @@ const valuePoints = [
             <p class="text-sm text-red-800">{{ submitError }}</p>
           </div>
 
+          <fieldset>
+            <legend class="block text-sm font-medium text-brand-charcoal mb-2">
+              You are
+            </legend>
+            <div class="flex flex-wrap gap-4 text-sm text-neutral-body">
+              <label class="inline-flex items-center gap-2">
+                <input v-model="formData.orgType" type="radio" value="employer" />
+                An employer
+              </label>
+              <label class="inline-flex items-center gap-2">
+                <input v-model="formData.orgType" type="radio" value="career_partner" />
+                An outplacement or transition firm
+              </label>
+            </div>
+          </fieldset>
+
           <div>
             <label for="organizationName" class="block text-sm font-medium text-brand-charcoal mb-2">
               Company / firm name
@@ -177,6 +204,51 @@ const valuePoints = [
               class="input"
               placeholder="you@example.com"
             />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="layoffSize" class="block text-sm font-medium text-brand-charcoal mb-2">
+                People affected by the layoff
+                <span class="font-normal text-neutral-muted">(optional)</span>
+              </label>
+              <input
+                id="layoffSize"
+                v-model.number="formData.layoffSize"
+                type="number"
+                min="1"
+                max="1000000"
+                step="1"
+                class="input"
+                placeholder="e.g. 250"
+              />
+            </div>
+            <div>
+              <label for="employeeCount" class="block text-sm font-medium text-brand-charcoal mb-2">
+                {{ formData.orgType === 'employer' ? 'Total employees' : 'Employees at your firm' }}
+                <span class="font-normal text-neutral-muted">(optional)</span>
+              </label>
+              <input
+                id="employeeCount"
+                v-model.number="formData.employeeCount"
+                type="number"
+                min="1"
+                max="1000000"
+                step="1"
+                class="input"
+                placeholder="e.g. 3000"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label for="timeline" class="block text-sm font-medium text-brand-charcoal mb-2">
+              When do you need support?
+            </label>
+            <select id="timeline" v-model="formData.timeline" class="input" required>
+              <option value="" disabled>Choose a timeline</option>
+              <option v-for="t in INQUIRY_TIMELINES" :key="t.value" :value="t.value">{{ t.label }}</option>
+            </select>
           </div>
 
           <button type="submit" :disabled="isSubmitting" class="btn-primary w-full">

@@ -7,7 +7,7 @@
 // eligibility and suppression right before every send.
 //
 // Who gets enrolled:
-// - leads: status='new', category in (university, employer), opportunity_score >= 50,
+// - leads: status 'new' or 'researched', category in (university, employer), opportunity_score >= 50,
 //   contact_email set (same query as before); not on exclusion_lists (case-insensitive),
 //   address not suppressed, not already in an open outreach sequence. When several leads
 //   share one inbox only the highest-scored one is enrolled, so one person doesn't get
@@ -235,7 +235,8 @@ async function main() {
   let leadsQuery = supabase
     .from('institutional_leads')
     .select('id, organization_name, category, contact_email, decision_maker_name, opportunity_score, signals, city, state, student_size, recommended_package')
-    .eq('status', 'new')
+    // 'researched' = new + a Day 12 research note; still not contacted.
+    .in('status', ['new', 'researched'])
     .in('category', CANDIDATE_CATEGORIES)
     .gte('opportunity_score', MIN_OPPORTUNITY_SCORE)
     .not('contact_email', 'is', null)

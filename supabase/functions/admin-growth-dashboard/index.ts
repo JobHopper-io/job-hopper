@@ -368,6 +368,14 @@ serve(async (req) => {
       }
     })
 
+    // B2B sales pipeline (migration 20261211120000): leads per stage, proposals sent, won seats.
+    const { data: b2bData, error: b2bError } = await supabaseAdminClient.rpc('institutional_pipeline_counts')
+    if (b2bError) throw new Error(`Failed to load institutional_pipeline_counts: ${b2bError.message}`)
+    const b2b = (b2bData ?? {}) as Partial<{
+      by_stage: Record<string, number>; lost_by_reason: Record<string, number>
+      proposals_sent: number; won_seats: number; real_sponsor_warn_leads: number
+    }>
+
     // Closed-job checks (migration 20261130120000); counted whether hide_closed_jobs is on or not.
     const { data: cjData, error: cjError } = await supabaseAdminClient.rpc('closed_jobs_report')
     if (cjError) throw new Error(`Failed to load closed_jobs_report: ${cjError.message}`)
@@ -473,6 +481,13 @@ serve(async (req) => {
           signups: rr.signups ?? 0,
         },
         referrals,
+        b2bPipeline: {
+          byStage: b2b.by_stage ?? {},
+          lostByReason: b2b.lost_by_reason ?? {},
+          proposalsSent: b2b.proposals_sent ?? 0,
+          wonSeats: b2b.won_seats ?? 0,
+          realSponsorWarnLeads: b2b.real_sponsor_warn_leads ?? 0,
+        },
         closedJobs: {
           checked: cj.checked ?? 0,
           open: cj.open ?? 0,

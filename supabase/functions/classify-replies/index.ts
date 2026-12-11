@@ -70,7 +70,7 @@ serve(async (req) => {
     markLeadReplied: async (leadId, replyClass) => {
       const { error } = await admin.from('institutional_leads').update({ reply_class: replyClass }).eq('id', leadId)
       if (error) throw new Error(error.message)
-      const { error: statusError } = await admin.from('institutional_leads').update({ status: 'replied' }).eq('id', leadId).in('status', ['new', 'contacted'])
+      const { error: statusError } = await admin.from('institutional_leads').update({ status: 'replied' }).eq('id', leadId).in('status', ['new', 'researched', 'contacted'])
       if (statusError) throw new Error(statusError.message)
     },
     markProspectReplied: async (prospectId) => {

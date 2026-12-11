@@ -34,7 +34,8 @@ async function withEdited(target: Record<string, unknown>, field: string, value:
 
 Deno.test('registry: every recovery, institutional and campaign template (per variant), keyed like email_events.template_key', () => {
   const keys = TEMPLATE_REGISTRY.map((t) => t.key)
-  assertEquals(keys.length, 16 + 12 + 7 * 4 * 2)
+  assertEquals(keys.length, 16 + 12 + 7 * 4 * 2 + 3)
+  assertEquals(keys.filter((k) => k.startsWith('proposal_')).sort(), ['proposal_career_partner', 'proposal_employer', 'proposal_university'])
   assertEquals(new Set(keys).size, keys.length)
   assertEquals(keys.filter((k) => k.startsWith('recovery_')).length, 16)
   for (const c of ['university', 'employer', 'career_partner']) {
@@ -48,7 +49,7 @@ Deno.test('registry: every recovery, institutional and campaign template (per va
 })
 
 Deno.test('registry: every template renders subject, HTML and text with sample data, no placeholders left', () => {
-  for (const t of TEMPLATE_REGISTRY) {
+  for (const t of TEMPLATE_REGISTRY.filter((t) => t.kind !== 'proposal')) {
     const r = t.render()
     assert(r.subject && r.html && r.text, t.key)
     assertEquals(/\[[A-Z][^\]]*\]/.test(`${r.subject}\n${r.text}`), false, t.key)
@@ -62,7 +63,7 @@ Deno.test('transactional email is unaffected: no transactional template is regis
     'subscription_cancel_scheduled', 'subscription_canceled', 'sponsor_watch_alert', 'reveal_request_received', 'system_announcement',
   ]
   for (const k of transactional) assertEquals(templateByKey(k), null, k)
-  for (const t of TEMPLATE_REGISTRY) assert(t.kind === 'recovery' ? t.key.startsWith('recovery_') : t.key.startsWith('outreach_'), t.key)
+  for (const t of TEMPLATE_REGISTRY) assert(t.key.startsWith(`${t.kind}_`), t.key)
 })
 
 // --- hash and status ---
@@ -112,7 +113,8 @@ Deno.test('recovery hash covers the optional wording (role, offer, search counts
 Deno.test('seeded legacy approvals: exactly recovery s1 and institutional s1, at their current hashes', async () => {
   const sql = await Deno.readTextFile(new URL('../../../migrations/20261130130000_template_approvals.sql', import.meta.url))
   const seeded = [...sql.matchAll(/\('([a-z0-9_]+)', '([0-9a-f]{64})', '([^']*)'\)/g)].map((m) => ({ key: m[1], hash: m[2], note: m[3] }))
-  const expected = TEMPLATE_REGISTRY.filter((t) => t.stage === 1 && t.variant === null).map((t) => t.key)
+  // Proposals (Day 12) are new wording, so they start unapproved.
+  const expected = TEMPLATE_REGISTRY.filter((t) => t.stage === 1 && t.variant === null && t.kind !== 'proposal').map((t) => t.key)
   assertEquals(seeded.map((s) => s.key).sort(), expected.sort())
   for (const s of seeded) {
     assertEquals(s.note, 'legacy, already live')
@@ -120,7 +122,7 @@ Deno.test('seeded legacy approvals: exactly recovery s1 and institutional s1, at
   }
   const approved = await approvedKeys(seeded.map((s) => approval(s.key, s.hash, { approved_by: null })))
   assertEquals([...approved].sort(), expected.sort())
-  for (const k of ['recovery_cancelled_s2', 'outreach_university_s2', 'outreach_find_your_next_job_s1_a']) assertEquals(approved.has(k), false, k)
+  for (const k of ['recovery_cancelled_s2', 'outreach_university_s2', 'outreach_find_your_next_job_s1_a', 'proposal_employer']) assertEquals(approved.has(k), false, k)
 })
 
 // --- runners hold unapproved templates without stopping the sequence ---

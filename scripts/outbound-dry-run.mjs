@@ -302,6 +302,15 @@ function titlePhrasesForCategory(category) {
       'associate director of career services',
     ];
   }
+  if (category === 'career_partner') {
+    return [
+      'outplacement',
+      'career transition',
+      'career services',
+      'director of talent',
+      'head of talent',
+    ];
+  }
   return [
     'human resources',
     'hr manager',
@@ -494,7 +503,7 @@ async function resolveOrganization(supabase, apolloKey, lead) {
 // the only way to actually learn *this* row's real org identity); the cache only skips
 // the two more expensive downstream steps (people-search + people/match, 2 credits),
 // and only once the freshly-resolved org.id/domain has been checked against the cache.
-async function enrichLead(supabase, apolloKey, lead, orgCache) {
+export async function enrichLead(supabase, apolloKey, lead, orgCache) {
   const orgResult = await resolveOrganization(supabase, apolloKey, lead);
   if (orgResult.outcome !== 'picked') return { outcome: orgResult.outcome, error: orgResult.error };
   const org = orgResult.org;
@@ -709,15 +718,15 @@ async function main() {
     onlyNames
       ? `Fetching only: ${onlyNames.join(', ')}`
       : allSources
-        ? `Fetching top ${batchLimit} candidate leads across all sources (status=new, ordered by opportunity_score desc)...`
-        : `Fetching ${batchLimit} candidate leads${offset > 0 ? ` (skipping first ${offset})` : ' (top of queue)'} (status=new, category in [${CANDIDATE_CATEGORIES.join(', ')}], opportunity_score >= ${MIN_OPPORTUNITY_SCORE})...`,
+        ? `Fetching top ${batchLimit} candidate leads across all sources (status in (new, researched), ordered by opportunity_score desc)...`
+        : `Fetching ${batchLimit} candidate leads${offset > 0 ? ` (skipping first ${offset})` : ' (top of queue)'} (status in (new, researched), category in [${CANDIDATE_CATEGORIES.join(', ')}], opportunity_score >= ${MIN_OPPORTUNITY_SCORE})...`,
   );
   let query = supabase
     .from('institutional_leads')
     .select(
       'id, organization_name, category, contact_email, decision_maker_name, opportunity_score, website, signals, city, state, student_size, recommended_package, source',
     )
-    .eq('status', 'new')
+    .in('status', ['new', 'researched'])
     // Every connector's own scoring rule treats a null opportunity_score as "flag for
     // manual review," never as a candidate for outbound — so it's excluded from
     // candidacy outright, not just sorted after real scores. This also sidesteps

@@ -207,6 +207,31 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          B2B pipeline
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          Institutional leads by sales stage, now. Proposals sent counts leads that ever reached that stage;
+          won seats are seats on active licenses. Move leads on
+          <router-link to="/admin/institutional-leads" class="text-brand-primary hover:underline">Institutional Leads</router-link>.
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
+          <StatTile label="Proposals sent" :value="report.b2bPipeline.proposalsSent" />
+          <StatTile label="Won seats" :value="report.b2bPipeline.wonSeats" />
+          <StatTile label="WARN employers with sponsorship history" :value="report.b2bPipeline.realSponsorWarnLeads" />
+        </div>
+        <table class="w-full text-sm">
+          <tbody>
+            <tr v-for="row in b2bStageRows" :key="row.stage" class="border-t border-neutral-border first:border-t-0">
+              <th scope="row" class="py-2 pr-4 text-left font-normal text-brand-charcoal capitalize">{{ row.label }}</th>
+              <td class="py-2 pr-4 text-right tabular-nums font-medium text-brand-charcoal">{{ row.value.toLocaleString() }}</td>
+              <td class="py-2 text-xs text-neutral-muted">{{ row.hint }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Closed jobs
         </h2>
         <p class="text-sm text-neutral-body mb-5">
@@ -427,7 +452,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { adminAPI, b2cFunnelChartRows, leadsBySourceChartRows, type GrowthDashboardReport } from '@/lib/admin'
+import { adminAPI, b2cFunnelChartRows, INSTITUTIONAL_STAGES, leadsBySourceChartRows, type GrowthDashboardReport } from '@/lib/admin'
 import StatTile from '@/components/GrowthStatTile.vue'
 import HorizontalBarChart from '@/components/HorizontalBarChart.vue'
 import ChartEmptyState from '@/components/ChartEmptyState.vue'
@@ -493,6 +518,18 @@ const reverseRecruitingRows = computed(() => {
     { label: 'Clicked', value: r.clicked, hint: `shortlists with an Apply click (${r.clicks} clicks)` },
     { label: 'Signups', value: r.signups, hint: 'utm_campaign reverse_recruiting' },
   ]
+})
+
+const b2bStageRows = computed(() => {
+  const p = report.value?.b2bPipeline
+  if (!p) return []
+  const lost = Object.entries(p.lostByReason).map(([r, n]) => `${r.replace(/_/g, ' ')} ${n}`).join(', ')
+  return INSTITUTIONAL_STAGES.map((stage) => ({
+    stage,
+    label: stage.replace(/_/g, ' '),
+    value: p.byStage[stage] ?? 0,
+    hint: stage === 'lost' && lost ? lost : '',
+  }))
 })
 
 const referralRows = computed(() => {
