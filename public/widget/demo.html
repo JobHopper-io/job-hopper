@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Job-Hopper widget demo</title>
+  <style>
+    body { font: 16px/1.5 Georgia, serif; max-width: 760px; margin: 40px auto; padding: 0 16px; color: #222; }
+    .layout { display: grid; grid-template-columns: 1fr 320px; gap: 32px; }
+    @media (max-width: 700px) { .layout { grid-template-columns: 1fr; } }
+    pre { background: #f4f4f5; padding: 12px; overflow-x: auto; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Example partner site</h1>
+  <p>This page stands in for a university career center or blog that embeds the widget.</p>
+  <div class="layout">
+    <article>
+      <h2>Working in the US after graduation</h2>
+      <p>Placeholder article text. The widget on the right is the only Job-Hopper code on this page.</p>
+      <h3>Embed code</h3>
+      <pre>&lt;script src="https://job-hopper.io/widget/job-hopper-widget.js" async&gt;&lt;/script&gt;</pre>
+      <p>To place it somewhere specific, add <code>&lt;div data-job-hopper-widget&gt;&lt;/div&gt;</code> there.</p>
+    </article>
+    <aside>
+      <div data-job-hopper-widget></div>
+    </aside>
+  </div>
+  <script src="/widget/job-hopper-widget.js"></script>
+</body>
+</html>

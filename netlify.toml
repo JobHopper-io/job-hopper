@@ -44,6 +44,16 @@
   status = 301
   force = true
 
+# A /jobs/{role}/{city} page that wasn't generated (fewer than 5 recent open jobs at
+# build time) goes to the hub instead of the SPA shell, so crawlers don't index an empty
+# app page. 302 (temporary), never 301: the page keeps its URL (seo_pages.url_path) and
+# is served again by the first build where it has 5+ jobs. Unforced, so generated pages
+# (real files) always win. scripts/generate-seo-pages.test.mjs checks both.
+[[redirects]]
+  from = "/jobs/*"
+  to = "/jobs/browse"
+  status = 302
+
 # Missing build assets (old content-hashed chunks after a deploy) must 404, not fall
 # through to the SPA shell: index.html served as a JS chunk breaks the lazy import and
 # would be cached for a year under the immutable /assets/* header below. Unforced, so

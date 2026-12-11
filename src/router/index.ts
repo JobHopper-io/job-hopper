@@ -10,6 +10,8 @@ import { employerAPI } from '@/lib/employer'
 import { subscriptionAPI } from '@/lib/subscription'
 import { partnerPortalAPI, seatsFullFor } from '@/lib/partnerPortal'
 import { captureReferral } from '@/lib/referrals'
+import { qrRedirect } from '@/lib/qrCampaigns'
+import { captureQrScan } from '@/lib/qrScans'
 import type { Profile } from '@/types/database'
 
 /** Single source of truth for routes that don't require authentication. */
@@ -181,6 +183,17 @@ const router = createRouter({
       redirect: (to) => {
         captureReferral(String(to.params.code ?? ''))
         return { path: '/', query: { utm_source: 'referral' } }
+      },
+    },
+    {
+      // Printed QR code: count the scan, keep the campaign as first touch, and land on the
+      // campaign's page tagged utm_source=qr (src/lib/qrCampaigns.ts).
+      path: '/go/:campaign',
+      redirect: (to) => {
+        const target = qrRedirect(String(to.params.campaign ?? ''))
+        if (!target) return '/'
+        captureQrScan(target)
+        return { path: target.path, query: target.query }
       },
     },
     {

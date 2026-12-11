@@ -165,6 +165,17 @@ export interface GrowthDashboardReport {
     wonSeats: number
     realSponsorWarnLeads: number
   }
+  /** Organic channels (organic_growth_counts). SEO signups include landing_path-only ones. */
+  organic: {
+    seoViews30d: number
+    seoViewsTotal: number
+    seoTopPages30d: { urlPath: string; views: number }[]
+    signupsBySource: { source: 'seo' | 'qr' | 'widget'; total: number; last30d: number }[]
+    /** Anyone can trigger a scan, so treat scans as indicative. */
+    qrCampaigns: { campaign: string; scans: number; scans30d: number; signups: number }[]
+    /** Widget signups per embedding host (utm_campaign). */
+    widgetHosts: { host: string; signups: number }[]
+  }
   /** Background vacancy checks (check-job-vacancies), per job from its latest check. */
   closedJobs: {
     checked: number

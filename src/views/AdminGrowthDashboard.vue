@@ -232,6 +232,61 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Organic: SEO, QR and widget
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          SEO page views come from the static pages' beacon (bots skipped). Signups are first touch by
+          utm_source; SEO also counts signups that landed on an SEO page without a utm tag. Page detail is on
+          <router-link to="/admin/seo-performance" class="text-brand-primary hover:underline">SEO Performance</router-link>.
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-5">
+          <StatTile label="SEO page views, 30 days" :value="report.organic.seoViews30d" />
+          <StatTile label="SEO page views, all time" :value="report.organic.seoViewsTotal" />
+          <StatTile
+            v-for="row in report.organic.signupsBySource"
+            :key="row.source"
+            :label="`${row.source.toUpperCase()} signups (30 days: ${row.last30d})`"
+            :value="row.total"
+          />
+        </div>
+        <div class="grid gap-6 sm:grid-cols-2">
+          <table class="w-full text-sm">
+            <caption class="text-left text-xs font-semibold text-neutral-muted mb-2">QR campaigns (scans are indicative)</caption>
+            <thead>
+              <tr class="text-xs text-neutral-muted">
+                <th scope="col" class="py-1 pr-4 text-left font-medium">Campaign</th>
+                <th scope="col" class="py-1 pr-4 text-right font-medium">Scans (30d)</th>
+                <th scope="col" class="py-1 text-right font-medium">Signups</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in report.organic.qrCampaigns" :key="row.campaign" class="border-t border-neutral-border">
+                <th scope="row" class="py-2 pr-4 text-left font-normal text-brand-charcoal">{{ row.campaign }}</th>
+                <td class="py-2 pr-4 text-right tabular-nums">{{ row.scans.toLocaleString() }} ({{ row.scans30d.toLocaleString() }})</td>
+                <td class="py-2 text-right tabular-nums">{{ row.signups.toLocaleString() }}</td>
+              </tr>
+              <tr v-if="!report.organic.qrCampaigns.length"><td colspan="3" class="py-2 text-neutral-muted">No scans yet.</td></tr>
+            </tbody>
+          </table>
+          <table class="w-full text-sm">
+            <caption class="text-left text-xs font-semibold text-neutral-muted mb-2">Top SEO pages, 30 days</caption>
+            <tbody>
+              <tr v-for="row in report.organic.seoTopPages30d" :key="row.urlPath" class="border-t border-neutral-border first:border-t-0">
+                <th scope="row" class="py-2 pr-4 text-left font-normal text-brand-charcoal break-all">{{ row.urlPath }}</th>
+                <td class="py-2 text-right tabular-nums">{{ row.views.toLocaleString() }}</td>
+              </tr>
+              <tr v-if="!report.organic.seoTopPages30d.length"><td class="py-2 text-neutral-muted">No views in the last 30 days.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p v-if="report.organic.widgetHosts.length" class="text-xs text-neutral-muted mt-4">
+          Widget signups by site:
+          {{ report.organic.widgetHosts.map((h) => `${h.host} ${h.signups}`).join(', ') }}
+        </p>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Closed jobs
         </h2>
         <p class="text-sm text-neutral-body mb-5">
