@@ -239,6 +239,42 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Free tools
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          Interview check, job search health check and JD decoder. All-time counts. Emails = full results
+          unlocked; signups = utm_source of the tool or the same email; paid = active subscription now.
+        </p>
+        <div class="-mx-4 sm:-mx-6 overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-xs text-neutral-muted">
+                <th scope="col" class="px-4 sm:px-6 py-2 text-left font-medium">Tool</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Started</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Completed</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Emails</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Opt-ins</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Signups</th>
+                <th scope="col" class="px-4 sm:px-6 py-2 text-right font-medium">Paid</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in report.freeTools" :key="row.tool" class="border-t border-neutral-border">
+                <th scope="row" class="px-4 sm:px-6 py-2 text-left font-normal text-brand-charcoal">{{ FREE_TOOL_LABELS[row.tool] }}</th>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.started.toLocaleString() }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.completed.toLocaleString() }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.emails.toLocaleString() }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.marketingOptIns.toLocaleString() }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.signups.toLocaleString() }}</td>
+                <td class="px-4 sm:px-6 py-2 text-right tabular-nums">{{ row.paid.toLocaleString() }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Referrals
         </h2>
         <p class="text-sm text-neutral-body mb-5">
@@ -701,6 +737,12 @@ const resumeCheckRows = computed(() => {
     { label: 'Paid', value: r.paid, hint: 'of those signups, active subscription now' },
   ]
 })
+
+const FREE_TOOL_LABELS: Record<GrowthDashboardReport['freeTools'][number]['tool'], string> = {
+  interview_check: 'Interview check',
+  health_check: 'Job search health check',
+  jd_decoder: 'JD decoder',
+}
 
 const reverseRecruitingRows = computed(() => {
   const r = report.value?.reverseRecruiting

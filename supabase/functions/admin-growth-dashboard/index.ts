@@ -367,6 +367,24 @@ serve(async (req) => {
     if (jaError) throw new Error(`Failed to load job_alert_dashboard_counts: ${jaError.message}`)
     const ja = (jaData ?? {}) as Partial<Record<'pending' | 'active' | 'unsubscribed' | 'alerts_sent' | 'jobs_sent' | 'clicks' | 'signups' | 'paid', number>>
 
+    // Free tools (migration 20261216120000): per-tool funnel.
+    const { data: ftData, error: ftError } = await supabaseAdminClient.rpc('free_tool_counts')
+    if (ftError) throw new Error(`Failed to load free_tool_counts: ${ftError.message}`)
+    type FreeToolCounts = { started: number; completed: number; emails: number; marketing_opt_ins: number; signups: number; paid: number }
+    const ftCounts = (ftData ?? {}) as Partial<Record<string, FreeToolCounts>>
+    const freeTools = (['interview_check', 'health_check', 'jd_decoder'] as const).map((tool) => {
+      const c = ftCounts[tool]
+      return {
+        tool,
+        started: c?.started ?? 0,
+        completed: c?.completed ?? 0,
+        emails: c?.emails ?? 0,
+        marketingOptIns: c?.marketing_opt_ins ?? 0,
+        signups: c?.signups ?? 0,
+        paid: c?.paid ?? 0,
+      }
+    })
+
     // Referrals (migration 20261210120000), by referrer kind; refreshes the 30-day rule first.
     const { data: refData, error: refError } = await supabaseAdminClient.rpc('referral_dashboard_counts')
     if (refError) throw new Error(`Failed to load referral_dashboard_counts: ${refError.message}`)
@@ -540,6 +558,7 @@ serve(async (req) => {
           signups: ja.signups ?? 0,
           paid: ja.paid ?? 0,
         },
+        freeTools,
         referrals,
         b2bPipeline: {
           byStage: b2b.by_stage ?? {},

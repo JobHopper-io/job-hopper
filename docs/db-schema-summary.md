@@ -243,6 +243,12 @@
 ### job_alert_signup_attempts
 - **Meaning**: Opt-in requests (hashed IP, address) for the per-IP and per-email daily limits.
 
+## Free tools (free_tool_runs)
+
+### free_tool_runs
+- **Meaning**: One row per run of the public tools `/interview-check` (`interview_check`), `/job-search-check` (`health_check`) and `/jd-decoder` (`jd_decoder`), written by the `free-tools` edge function: hashed IP (per-IP, per-tool daily limit), `status` started → complete/failed, the `result` JSON, and the email once someone unlocks the full result (per-email daily limit). Interview runs keep `{role, questions}` in `context` between start and submit; typed answers and pasted job descriptions are not stored.
+- **Non‑obvious rules**: Marketing consent is written to `consent_records` (wording `marketing_email_v1`, source = tool) only when the opt-in is ticked. `free_tool_counts()` is the dashboard funnel (signups: `profiles.utm_source` = tool name or the same email as an unlocked run). Service role only.
+
 ## Function scheduling (scheduled_jobs)
 
 - **Meaning**: Table of jobs to run at a given time. The `run-scheduled-jobs` edge function is invoked every 15 minutes by pg_cron + pg_net, selects pending rows (up to a limit), and HTTP-invokes the target edge function with the stored payload. Only system/cron-designed edge functions (no user JWT) should be scheduled.
