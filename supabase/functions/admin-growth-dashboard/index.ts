@@ -376,6 +376,17 @@ serve(async (req) => {
       proposals_sent: number; won_seats: number; real_sponsor_warn_leads: number
     }>
 
+    // Organic channels (migration 20261213120000): SEO page views, signups by utm_source, QR scans.
+    const { data: orgData, error: orgError } = await supabaseAdminClient.rpc('organic_growth_counts')
+    if (orgError) throw new Error(`Failed to load organic_growth_counts: ${orgError.message}`)
+    const org = (orgData ?? {}) as Partial<{
+      seo_views_30d: number; seo_views_total: number
+      seo_top_pages_30d: { url_path: string; views: number }[]
+      signups_by_source: Record<string, { total: number; last_30d: number }>
+      qr_campaigns: { campaign: string; scans: number; scans_30d: number; signups: number }[]
+      widget_hosts: { host: string; signups: number }[]
+    }>
+
     // Closed-job checks (migration 20261130120000); counted whether hide_closed_jobs is on or not.
     const { data: cjData, error: cjError } = await supabaseAdminClient.rpc('closed_jobs_report')
     if (cjError) throw new Error(`Failed to load closed_jobs_report: ${cjError.message}`)
@@ -487,6 +498,20 @@ serve(async (req) => {
           proposalsSent: b2b.proposals_sent ?? 0,
           wonSeats: b2b.won_seats ?? 0,
           realSponsorWarnLeads: b2b.real_sponsor_warn_leads ?? 0,
+        },
+        organic: {
+          seoViews30d: org.seo_views_30d ?? 0,
+          seoViewsTotal: org.seo_views_total ?? 0,
+          seoTopPages30d: (org.seo_top_pages_30d ?? []).map((p) => ({ urlPath: p.url_path, views: p.views })),
+          signupsBySource: (['seo', 'qr', 'widget'] as const).map((source) => ({
+            source,
+            total: org.signups_by_source?.[source]?.total ?? 0,
+            last30d: org.signups_by_source?.[source]?.last_30d ?? 0,
+          })),
+          qrCampaigns: (org.qr_campaigns ?? []).map((c) => ({
+            campaign: c.campaign, scans: c.scans, scans30d: c.scans_30d, signups: c.signups,
+          })),
+          widgetHosts: org.widget_hosts ?? [],
         },
         closedJobs: {
           checked: cj.checked ?? 0,
