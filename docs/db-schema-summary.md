@@ -126,6 +126,11 @@
   - `bd_leads` rows consist of `id`, `created_at`, `company_name`, and `status`, with a unique constraint on `company_name`. `status` uses the `bd_leads_status` enum (see enum values in `supabase.ts`); default is `'Ready to Process'`.
   - `exclusion_lists` rows should be treated as “do not contact”/“do not process” markers when matching jobs or companies for outbound flows. Each row consists of `id`, `created_at`, and `company_name`, with a unique constraint on `company_name`.
   - `enriched_lead` and `raw_jobs` often contain semi‑structured JSON metadata (`apollo_metadata`, `icypeas_meta_data`, `"apollo data"`, `"Meta Data"`); downstream logic should treat these as opaque blobs unless there is explicit parsing logic.
+  - `scraper_raw_jobs.status` (`scraper_raw_job_status`) is the job processor's queue state:
+    - `pending`: scraped, waiting to be claimed.
+    - `processing`: claimed by `claim_scraper_raw_jobs()`, which takes the oldest pending rows first. A row stays here if its run dies.
+    - `processed`: done, whether it was inserted into `job_hopper_live`, `bd_leads` or the exclusion list.
+    - `skipped`: deliberately set aside and never processed, usually because the posting was too old to be worth processing. Nothing claims `skipped` rows, and nothing moves them back automatically. The first use was the 2026-12-11 feed restart: pending rows scraped more than 21 days earlier, plus 18 rows stuck in `processing`.
   - `job_hopper_live.subscription_tier` references `products.key` (which base-plan bucket the posting belongs to). The job-matching algorithm only considers jobs whose tier equals at least one `products.key` for a `base_plan` row on the profile’s trial/active subscriptions, **or** (for manual freemium runs) the tier key on `freemium_usage.selected_tier_key` when `match-jobs` is invoked with an explicit tier override.
 
 ### job_matches
