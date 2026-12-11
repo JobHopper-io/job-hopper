@@ -2,7 +2,8 @@
  * Every marketing and outreach email template, plus the bulk-license proposal documents and the call scripts, in one list: recovery (2 stages per B2C
  * segment), institutional outreach (4 stages per lead category) and job-seeker outreach
  * (4 stages per campaign in campaigns.ts, one template per A/B variant, locked campaigns
- * included so their copy can be reviewed). Transactional templates (receipts, digests, alerts) are not here and are
+ * included so their copy can be reviewed) and the /job-alerts email. Transactional templates (receipts, match digests,
+ * confirmations) are not here and are
  * never gated.
  *
  * A template may be sent only while template_approvals has a row for its key AND its
@@ -32,12 +33,13 @@ import { recoverySendOptions } from './recovery-sequences.ts'
 import { PROPOSAL_CATEGORIES, type ProposalCategory, type ProposalLead, proposalSource, proposalTemplateKey, renderProposal } from './proposal-template.ts'
 import { AUDIENCE_LABELS, CALL_SCRIPT_AUDIENCES, callScriptKey, callScriptSource, renderCallScript, SAMPLE_SCRIPT_CONTEXT } from './call-scripts.ts'
 import type { ScriptAudience } from './call-queue.ts'
+import { alertTemplateSource, JOB_ALERT_TEMPLATE_KEY, renderAlertEmail } from './job-alerts.ts'
 import { RECOVERY_SEGMENT_PRIORITY, type RecoveryCandidate, type RevenueRecoverySegmentKey, SEGMENT_LABELS } from './revenue-recovery-segments.ts'
 
 /** proposal: a downloadable bulk-license document, not an email; no footer, and its pricing
  * placeholders are left for management to fill in. call_script: what a rep says on a call
- * (call-scripts.ts), shown in /admin/call-queue. Both gated the same way. */
-export type TemplateKind = 'recovery' | 'outreach' | 'proposal' | 'call_script'
+ * (call-scripts.ts), shown in /admin/call-queue. job_alert: the /job-alerts digest. All gated the same way. */
+export type TemplateKind = 'recovery' | 'outreach' | 'proposal' | 'call_script' | 'job_alert'
 
 export interface RenderedPreview {
   subject: string
@@ -208,6 +210,27 @@ function callScriptEntry(audience: ScriptAudience): RegisteredTemplate {
   }
 }
 
+const jobAlertEntry: RegisteredTemplate = {
+  key: JOB_ALERT_TEMPLATE_KEY,
+  sequence: 'job_alerts',
+  sequenceLabel: 'Job alerts (/job-alerts subscribers)',
+  stage: 1,
+  kind: 'job_alert',
+  variant: null,
+  locked: false,
+  source: alertTemplateSource,
+  render: () =>
+    renderAlertEmail({
+      role: 'UX Designer',
+      frequency: 'weekly',
+      jobs: SAMPLE_SHORTLIST.jobs.map((j) => ({ ...j, clickUrl: `${SITE}/apply-sample` })),
+      manageUrl: `${SITE}/job-alerts/manage?token=sample`,
+      ctaUrl: `${SITE}/resume-check?utm_source=job_alerts&utm_medium=email&utm_campaign=job_alert_weekly`,
+      unsubscribeUrl: SAMPLE_FOOTER.unsubscribeUrl,
+      postalAddress: SAMPLE_POSTAL,
+    }),
+}
+
 const STAGES = Array.from({ length: OUTREACH_STAGES }, (_, i) => i + 1)
 
 export const TEMPLATE_REGISTRY: readonly RegisteredTemplate[] = [
@@ -216,6 +239,7 @@ export const TEMPLATE_REGISTRY: readonly RegisteredTemplate[] = [
   ...PROSPECT_CAMPAIGNS.flatMap((c) => STAGES.flatMap((stage) => VARIANTS.map((v) => campaignEntry(c, stage, v)))),
   ...PROPOSAL_CATEGORIES.map(proposalEntry),
   ...CALL_SCRIPT_AUDIENCES.map(callScriptEntry),
+  jobAlertEntry,
 ]
 
 export const templateByKey = (key: string) => TEMPLATE_REGISTRY.find((t) => t.key === key) ?? null

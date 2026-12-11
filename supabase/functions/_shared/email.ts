@@ -63,6 +63,7 @@ export interface SendEmailOptions {
     | "reveal_request_received"
     | "recovery"
     | "outbound"
+    | "job_alert"
   templateKey?: string | null
   /** Campaign tag stored on the email_events row (growth sends). */
   campaign?: string | null
