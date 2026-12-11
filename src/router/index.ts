@@ -32,6 +32,7 @@ export const publicPaths = [
   '/contact',
   '/privacy',
   '/terms',
+  '/resume-check',
   '/login',
   '/register',
   '/forgot-password',
@@ -162,6 +163,11 @@ const router = createRouter({
       path: '/terms',
       name: 'terms',
       component: () => import('../views/Terms.vue'),
+    },
+    {
+      path: '/resume-check',
+      name: 'resume-check',
+      component: () => import('../views/ResumeCheck.vue'),
     },
     {
       path: '/login',
