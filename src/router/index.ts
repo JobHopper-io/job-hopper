@@ -62,6 +62,7 @@ const adminPaths = [
   '/admin/growth-dashboard',
   '/admin/revenue-recovery',
   '/admin/reply-classification',
+  '/admin/email-approvals',
 ]
 
 /** Routes gated on an employer_accounts row instead of a profiles row - employers never
@@ -363,6 +364,11 @@ const router = createRouter({
       path: '/admin/reply-classification',
       name: 'admin-reply-classification',
       component: () => import('../views/AdminReplyClassification.vue'),
+    },
+    {
+      path: '/admin/email-approvals',
+      name: 'admin-email-approvals',
+      component: () => import('../views/AdminEmailApprovals.vue'),
     },
     {
       path: '/partner',

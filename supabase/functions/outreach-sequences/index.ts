@@ -33,7 +33,7 @@ serve(async (req) => {
   try {
     const settings = await loadOutreachSettings(db)
     const mode = outreachRunMode(settings)
-    const result = await runOutreach({ mode, maxSends: settings.outreach_max_per_run, now: new Date() }, createOutreachDeps(db, Deno.env))
+    const result = await runOutreach({ mode, maxSends: settings.outreach_max_per_run, now: new Date() }, createOutreachDeps(db, Deno.env, settings.recovery_offers ?? {}))
     // Counts only; the planned list (masked emails) stays out of logs and the response.
     console.log(`${LOG} ${mode}`, {
       sequences: result.sequences,

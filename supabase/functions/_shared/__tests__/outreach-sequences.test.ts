@@ -1,6 +1,7 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
 import { renderFooter } from '../../../../scripts/outbound-unsubscribe.mjs'
-import { groupSequences, outreachFooter } from '../outreach-deps.ts'
+import { outreachFooter } from '../outbound-templates.mjs'
+import { groupSequences } from '../outreach-deps.ts'
 import {
   nextStageDue,
   outreachBlock,
@@ -32,7 +33,11 @@ const row = (over: Partial<OutreachRow>): OutreachRow => ({
 })
 
 /** In-memory followup_sequences + email log, with the same atomic claim as the DB. */
-function store(subjects: OutreachSubject[], state: (s: OutreachSubject) => Partial<OutreachState> = () => ({})) {
+// Template approval and campaign rules have their own tests (email-template-approvals.test.ts);
+// here every template counts as approved so the sequence rules are tested alone.
+const ALL_APPROVED: ReadonlySet<string> = { has: () => true } as unknown as ReadonlySet<string>
+
+function store(subjects: OutreachSubject[], state: (s: OutreachSubject) => Partial<OutreachState> = () => ({}), approved = ALL_APPROVED) {
   const rows: (OutreachRow & { subject: OutreachSubject })[] = subjects.map((subject) => ({ ...row({}), subject }))
   const sent: { who: string; stage: number; at: string }[] = []
   const stops: { who: string; reason: string }[] = []
@@ -40,6 +45,7 @@ function store(subjects: OutreachSubject[], state: (s: OutreachSubject) => Parti
   let now = T0
   const lastSendTo = (s: OutreachSubject) => sent.filter((x) => x.who === s.id).map((x) => x.at).sort().at(-1) ?? null
   const deps: OutreachDeps = {
+    approvedTemplates: () => Promise.resolve(approved),
     loadSequences: () => {
       const bySeq = new Map<string, OutreachSequence>()
       for (const r of rows) {
@@ -77,7 +83,7 @@ function store(subjects: OutreachSubject[], state: (s: OutreachSubject) => Parti
     now = t
     return runOutreach({ mode, maxSends, now: t }, deps)
   }
-  return { deps, rows, sent, stops, contacted, run }
+  return { deps, rows, sent, stops, contacted, run, approved }
 }
 
 // --- planning and blocks ---

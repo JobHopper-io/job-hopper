@@ -110,6 +110,52 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Campaigns and A/B variants
+        </h2>
+        <p class="text-sm text-neutral-body mb-2">
+          Job-seeker outreach per campaign and subject-line variant. Sent and delivered count emails; replies,
+          positive replies, signups and paid count people, from their first email in that campaign and variant.
+        </p>
+        <p class="text-sm text-neutral-body mb-5">
+          Wait until each variant has about 100 sends before comparing them: below that, differences are
+          mostly chance. Nothing here picks a winner; that's a decision for a person.
+        </p>
+        <div class="-mx-4 sm:-mx-6 overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead>
+              <tr class="text-xs text-neutral-muted">
+                <th scope="col" class="px-4 sm:px-6 py-2 text-left font-medium">Campaign</th>
+                <th scope="col" class="px-2 py-2 text-left font-medium">Variant</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Sent</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Delivered</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Replies</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Positive</th>
+                <th scope="col" class="px-2 py-2 text-right font-medium">Signups</th>
+                <th scope="col" class="px-4 sm:px-6 py-2 text-right font-medium">Paid</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in report.campaignVariants" :key="`${row.campaign}|${row.variant}`" class="border-t border-neutral-border">
+                <th scope="row" class="px-4 sm:px-6 py-2 text-left font-normal text-brand-charcoal">
+                  {{ row.name }}<span v-if="row.locked" class="ml-2 text-xs text-neutral-muted">(locked)</span>
+                </th>
+                <td class="px-2 py-2 text-left uppercase">{{ row.variant ?? '-' }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">
+                  {{ row.sent.toLocaleString() }}<span v-if="row.sent > 0 && row.sent < 100" class="ml-1 text-xs text-neutral-muted">(too few)</span>
+                </td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.delivered.toLocaleString() }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.replies.toLocaleString() }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.positiveReplies.toLocaleString() }}</td>
+                <td class="px-2 py-2 text-right tabular-nums">{{ row.signups.toLocaleString() }}</td>
+                <td class="px-4 sm:px-6 py-2 text-right tabular-nums">{{ row.paid.toLocaleString() }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Reverse recruiting
         </h2>
         <p class="text-sm text-neutral-body mb-5">

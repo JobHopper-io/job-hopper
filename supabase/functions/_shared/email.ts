@@ -67,6 +67,8 @@ export interface SendEmailOptions {
   campaign?: string | null
   /** Stage within a sequence (recovery/outreach), stored on email_events.sequence_stage. */
   sequenceStage?: number | null
+  /** A/B variant ('a' | 'b') for campaign sends, stored on email_events.variant. */
+  variant?: string | null
   /** Outreach recipients that aren't users: logged on email_events instead of profile_id. */
   institutionalLeadId?: string | null
   prospectId?: string | null
@@ -157,6 +159,7 @@ export async function sendEmail(
         to_email_normalized: normalizeEmail(options.to) || null,
         campaign: options.campaign ?? null,
         sequence_stage: options.sequenceStage ?? null,
+        variant: options.variant ?? null,
         payload: options.payload ?? null,
         provider_message_id: result.messageId,
         status,

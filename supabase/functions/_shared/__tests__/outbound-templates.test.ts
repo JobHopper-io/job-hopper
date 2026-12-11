@@ -28,7 +28,7 @@ const allEmails = () => [
   ...Object.values(LEADS).flatMap((lead) =>
     [1, 2, 3, 4].map((stage) => ({ who: lead.category, stage, r: renderOutreach({ subject: { kind: 'lead', lead }, stage, campaign: 'nov', senderName: SENDER }) }))
   ),
-  ...[1, 2, 3, 4].map((stage) => ({ who: 'prospect', stage, r: renderOutreach({ subject: prospectSubject(), stage, campaign: 'nov', senderName: SENDER }) })),
+  ...[1, 2, 3, 4].map((stage) => ({ who: 'prospect', stage, r: renderOutreach({ subject: prospectSubject(), stage, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER }) })),
 ]
 
 Deno.test('4 stages at day 0, 2, 4, 6; keys and campaigns', () => {
@@ -43,24 +43,23 @@ Deno.test('stage 1 for an institutional lead is the existing outbound template',
     const original = renderTemplate(lead.category, lead, 'outreach_nov_s1', SENDER)
     const r = renderOutreach({ subject: { kind: 'lead', lead }, stage: 1, campaign: 'nov', senderName: SENDER })
     assertEquals([r.subject, r.body], [original.subject, original.body], lead.category)
-    assertEquals(r.draft, false)
   }
 })
 
-Deno.test('stages 2-4 exist per category and are marked as drafts', () => {
+Deno.test('stages 2-4 exist per category; no draft flag on any email (approvals live in the DB)', () => {
   for (const category of ['university', 'employer', 'career_partner'] as const) {
     for (const stage of [2, 3, 4] as const) assert(LEAD_FOLLOWUPS[category][stage], `${category} s${stage}`)
   }
-  for (const { who, stage, r } of allEmails()) assertEquals(r.draft, who === 'prospect' || stage > 1, `${who} s${stage}`)
+  for (const { who, stage, r } of allEmails()) assertEquals('draft' in r, false, `${who} s${stage}`)
 })
 
-Deno.test('every email is fully filled; drafts have no prices, invented jobs or sponsorship claims', () => {
+Deno.test('every email is fully filled; newer copy has no prices, invented jobs or sponsorship claims', () => {
   for (const { who, stage, r } of allEmails()) {
     assertEquals(r.unfilled, [], `${who} s${stage}`)
     // Stage-1 lead copy is the existing reviewed template (its 'not a guessed "sponsors
     // visas" tag' trips the sponsorship pattern by wording, not by claim); the rule is
-    // about new draft copy.
-    if (r.draft) assertEquals(draftProblems(`${r.subject}\n${r.body}`), [], `${who} s${stage}`)
+    // about the newer copy.
+    if (who === 'prospect' || stage > 1) assertEquals(draftProblems(`${r.subject}\n${r.body}`), [], `${who} s${stage}`)
     assertEquals(/\$\s?\d|\bfree\b|% off|discount/i.test(r.body), false, `${who} s${stage}`)
     assert(r.body.includes(SENDER), `${who} s${stage} signed`)
   }
@@ -70,7 +69,8 @@ Deno.test('every link carries the outreach UTMs for its stage', () => {
   for (const { who, stage, r } of allEmails()) {
     for (const link of r.body.match(/https:\/\/\S+/g) ?? []) {
       const p = new URL(link).searchParams
-      assertEquals([p.get('utm_source'), p.get('utm_medium'), p.get('utm_campaign')], ['email_outbound', 'email', `outreach_nov_s${stage}`], `${who} s${stage}`)
+      const tag = who === 'prospect' ? 'find_your_next_job' : 'nov'
+      assertEquals([p.get('utm_source'), p.get('utm_medium'), p.get('utm_campaign')], ['email_outbound', 'email', `outreach_${tag}_s${stage}`], `${who} s${stage}`)
     }
   }
   // stages that link at all: every prospect stage but the personal-help one
@@ -81,27 +81,27 @@ Deno.test('every link carries the outreach UTMs for its stage', () => {
 Deno.test('routing: Reply-To is a monitored job-hopper.co inbox; template keys per stage', () => {
   const uni = renderOutreach({ subject: { kind: 'lead', lead: LEADS.university }, stage: 2, campaign: 'nov', senderName: SENDER })
   assertEquals([uni.replyTo, uni.templateKey], [REPLY_TO_UNIVERSITY, 'outreach_university_s2'])
-  const p = renderOutreach({ subject: prospectSubject(), stage: 1, campaign: 'nov', senderName: SENDER })
-  assertEquals([p.replyTo, p.templateKey, p.fromName], [REPLY_TO_DEFAULT, 'outreach_prospect_s1', 'Job-Hopper'])
+  const p = renderOutreach({ subject: prospectSubject(), stage: 1, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER })
+  assertEquals([p.replyTo, p.templateKey, p.fromName], [REPLY_TO_DEFAULT, 'outreach_find_your_next_job_s1_a', 'Job-Hopper'])
 })
 
 Deno.test('prospect personalization: first name and target role, with safe fallbacks', () => {
-  const r = renderOutreach({ subject: prospectSubject(), stage: 1, campaign: 'nov', senderName: SENDER })
+  const r = renderOutreach({ subject: prospectSubject(), stage: 1, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER })
   assert(r.body.startsWith('Hi Maria,'))
   assert(r.subject === 'A shortlist of UX Designer jobs for you' && r.body.includes('a short list of UX Designer jobs'))
-  const bare = renderOutreach({ subject: prospectSubject({ first_name: null, target_job_title: '  ' } as never), stage: 1, campaign: 'nov', senderName: SENDER })
+  const bare = renderOutreach({ subject: prospectSubject({ first_name: null, target_job_title: '  ' } as never), stage: 1, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER })
   assert(bare.body.startsWith('Hi there,'))
   assertEquals(bare.subject, 'A shortlist of jobs for you')
   assert(bare.body.includes('a short list of jobs that match'))
   assertEquals(bare.unfilled, [])
-  const s2 = renderOutreach({ subject: prospectSubject({ first_name: null, target_job_title: null } as never), stage: 2, campaign: 'nov', senderName: SENDER })
+  const s2 = renderOutreach({ subject: prospectSubject({ first_name: null, target_job_title: null } as never), stage: 2, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER })
   assertEquals(s2.unfilled, [])
 })
 
 // ---- Stage 1 = the shortlist email -------------------------------------------------
 
 const stage1 = (jobs: unknown[]) =>
-  renderOutreach({ subject: prospectSubject(PROSPECT, { token: TOKEN, jobs }), stage: 1, campaign: 'nov', senderName: SENDER })
+  renderOutreach({ subject: prospectSubject(PROSPECT, { token: TOKEN, jobs }), stage: 1, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER })
 
 Deno.test('shortlist email: lists every job (3-5) inline and links the page', () => {
   for (const n of [3, 4, 5]) {
@@ -112,7 +112,6 @@ Deno.test('shortlist email: lists every job (3-5) inline and links the page', ()
     assert(r.body.includes(`https://job-hopper.io/s/${TOKEN}?`))
     assert(r.html.includes(`>See your shortlist</a>`))
     assertEquals(r.html.match(/Product Designer \d/g)?.length, n)
-    assertEquals(r.draft, true)
   }
 })
 
@@ -125,8 +124,8 @@ Deno.test('shortlist email: never more than 5 jobs', () => {
 Deno.test('shortlist email: refuses fewer than 3 jobs or no shortlist', () => {
   assertThrows(() => stage1([job(1), job(2)]))
   assertThrows(() => stage1([]))
-  assertThrows(() => renderOutreach({ subject: { kind: 'prospect', prospect: PROSPECT }, stage: 1, campaign: 'nov', senderName: SENDER }))
-  assertThrows(() => renderOutreach({ subject: prospectSubject(PROSPECT, null), stage: 1, campaign: 'nov', senderName: SENDER }))
+  assertThrows(() => renderOutreach({ subject: { kind: 'prospect', prospect: PROSPECT }, stage: 1, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER }))
+  assertThrows(() => renderOutreach({ subject: prospectSubject(PROSPECT, null), stage: 1, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER }))
 })
 
 Deno.test('shortlist email: job text is escaped in HTML and brackets never look like placeholders', () => {

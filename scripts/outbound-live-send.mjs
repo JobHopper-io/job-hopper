@@ -16,6 +16,9 @@
 //   prospect_send_eligibility, aren't already in an open outreach sequence, and have a
 //   ready, unexpired shortlist (scripts/build-shortlists.mjs): their stage 1 is the
 //   shortlist email, so a prospect without one is skipped (no_ready_shortlist).
+//   Each prospect is enrolled in ONE campaign from supabase/functions/_shared/campaigns.ts
+//   (by priority; never a locked one), sequence_key 'outreach_<campaign key>', with their
+//   A/B variant stored on the stage-1 row. --campaign names the leads' sequence only.
 // - --only="Name1,Name2" limits leads to those exact organization names (and prospects
 //   to those exact emails); --limit / --exclude work as before.
 //
@@ -32,6 +35,7 @@ import { pathToFileURL } from 'node:url';
 import { CANDIDATE_CATEGORIES, MIN_OPPORTUNITY_SCORE, SENDER_NAME, requireEnv } from './outbound-dry-run.mjs';
 import { makeFooterFor, normalizeEmail, readFooterConfig } from './outbound-unsubscribe.mjs';
 import { outreachSequenceKey, renderOutreach } from '../supabase/functions/_shared/outbound-templates.mjs';
+import { assignVariant, prospectCampaign } from '../supabase/functions/_shared/campaigns.ts';
 
 // Per-address suppression (suppressed_emails via the is_email_suppressed RPC, same check
 // sendEmail runs). Cold outbound is always kind 'marketing'. An RPC error throws and stops
@@ -164,11 +168,22 @@ export function pickProspectsWithShortlist(prospects, shortlists, now = new Date
   return { enroll, skipped };
 }
 
-export function enrollmentRows({ leadIds = [], prospectIds = [] }, campaign, now = new Date()) {
-  const base = { sequence_key: outreachSequenceKey(campaign), sequence_stage: 1, scheduled_date: now.toISOString() };
+/** A prospect's campaign key and A/B variant (prospect: { id, segments, needs_sponsorship }). */
+export function prospectEnrollment(prospect) {
+  const campaign = prospectCampaign(prospect);
+  if (campaign.locked) throw new Error(`Refusing to enroll in locked campaign ${campaign.key}`);
+  return { campaign: campaign.key, variant: assignVariant(prospect.id, campaign.key) };
+}
+
+/** Stage-1 rows due now: leads in the --campaign sequence, each prospect in its own campaign's. */
+export function enrollmentRows({ leadIds = [], prospects = [] }, campaign, now = new Date()) {
+  const base = { sequence_stage: 1, scheduled_date: now.toISOString() };
   return [
-    ...leadIds.map((id) => ({ ...base, institutional_lead_id: id })),
-    ...prospectIds.map((id) => ({ ...base, prospect_id: id })),
+    ...leadIds.map((id) => ({ ...base, sequence_key: outreachSequenceKey(campaign), institutional_lead_id: id })),
+    ...prospects.map((p) => {
+      const e = prospectEnrollment(p);
+      return { ...base, sequence_key: outreachSequenceKey(e.campaign), prospect_id: p.id, variant: e.variant };
+    }),
   ];
 }
 
@@ -271,7 +286,7 @@ async function main() {
     if (ids.length) {
       const { data, error } = await supabase
         .from('prospects')
-        .select('id, email_normalized, first_name, target_job_title')
+        .select('id, email_normalized, first_name, target_job_title, segments, needs_sponsorship')
         .in('id', ids)
         .eq('review_status', 'approved')
         .eq('status', 'new');
@@ -294,8 +309,9 @@ async function main() {
     printStage1(`[${lead.category}] ${lead.organization_name} <${lead.contact_email}>`, email, footerFor(lead.contact_email));
   }
   for (const { prospect, shortlist } of prospects) {
-    const email = renderOutreach({ subject: { kind: 'prospect', prospect, shortlist }, stage: 1, campaign, senderName: SENDER_NAME });
-    printStage1(`[prospect] ${prospect.email_normalized}`, email, footerFor(prospect.email_normalized));
+    const e = prospectEnrollment(prospect);
+    const email = renderOutreach({ subject: { kind: 'prospect', prospect, shortlist }, stage: 1, campaign: e.campaign, variant: e.variant, senderName: SENDER_NAME });
+    printStage1(`[prospect: ${e.campaign} / ${e.variant}] ${prospect.email_normalized}`, email, footerFor(prospect.email_normalized));
   }
   if (prospectsSkipped.length) console.log(`\n${prospectsSkipped.length} approved prospect(s) skipped: no ready, unexpired shortlist (run scripts/build-shortlists.mjs).`);
 
@@ -303,7 +319,7 @@ async function main() {
     console.log(`\nPreview complete: would enroll ${leadsToEnroll.length} lead(s) and ${prospects.length} prospect(s); ${skipped.length} lead(s) skipped.`);
     return;
   }
-  const rows = enrollmentRows({ leadIds: leadsToEnroll.map((l) => l.id), prospectIds: prospects.map(({ prospect }) => prospect.id) }, campaign);
+  const rows = enrollmentRows({ leadIds: leadsToEnroll.map((l) => l.id), prospects: prospects.map(({ prospect }) => prospect) }, campaign);
   for (const [column, subset] of [['institutional_lead_id', rows.filter((r) => r.institutional_lead_id)], ['prospect_id', rows.filter((r) => r.prospect_id)]]) {
     if (!subset.length) continue;
     const { error } = await supabase
@@ -311,11 +327,11 @@ async function main() {
       .upsert(subset, { onConflict: `${column},sequence_key,sequence_stage`, ignoreDuplicates: true });
     if (error) throw new Error(`Failed to enroll (${column}): ${error.message}`);
   }
-  console.log(`\nEnrolled ${leadsToEnroll.length} lead(s) and ${prospects.length} prospect(s) in ${outreachSequenceKey(campaign)}; stage 1 is due now. The outreach-sequences run sends it.`);
+  console.log(`\nEnrolled ${leadsToEnroll.length} lead(s) in ${outreachSequenceKey(campaign)} and ${prospects.length} prospect(s) in their campaigns; stage 1 is due now. The outreach-sequences run sends it.`);
 }
 
 function printStage1(label, email, footer) {
-  console.log(`\n${label}${email.draft ? '  (DRAFT copy)' : ''}`);
+  console.log(`\n${label}`);
   console.log(`From: ${email.fromName}  Reply-To: ${email.replyTo}`);
   console.log(`Subject: ${email.subject}`);
   console.log(email.body + footer.text);
