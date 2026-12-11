@@ -321,6 +321,25 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Resume Reality Check
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          The free public check at /resume-check. All-time counts, not a cohort. Signups are accounts tagged
+          utm_source resume_check or using an email captured by a check.
+        </p>
+        <table class="w-full text-sm">
+          <tbody>
+            <tr v-for="row in resumeCheckRows" :key="row.label" class="border-t border-neutral-border first:border-t-0">
+              <th scope="row" class="py-2 pr-4 text-left font-normal text-brand-charcoal">{{ row.label }}</th>
+              <td class="py-2 pr-4 text-right tabular-nums font-medium text-brand-charcoal">{{ row.value.toLocaleString() }}</td>
+              <td class="py-2 text-xs text-neutral-muted">{{ row.hint }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Closed jobs
         </h2>
         <p class="text-sm text-neutral-body mb-5">
@@ -595,6 +614,18 @@ const funnelRows = computed(() => {
     { label: 'Positive replies', value: f.positiveReplies, hint: 'Interested, Meeting requested, More information' },
     { label: 'Signups from outbound', value: f.outboundSignups, hint: 'utm_source email_outbound, or matched to a lead' },
     { label: 'Paid from outbound', value: f.outboundPaid, hint: 'active subscription' },
+  ]
+})
+
+const resumeCheckRows = computed(() => {
+  const r = report.value?.resumeCheck
+  if (!r) return []
+  return [
+    { label: 'Checks started', value: r.started, hint: `${r.started30d} in the last 30 days` },
+    { label: 'Completed', value: r.completed, hint: `${r.failed} failed (unreadable file or AI unavailable)` },
+    { label: 'Emails captured', value: r.emailsCaptured, hint: `${r.marketingOptIns} opted in to marketing email` },
+    { label: 'Signups', value: r.signups, hint: 'utm_source resume_check or a captured email' },
+    { label: 'Paid', value: r.paid, hint: 'of those signups, active subscription now' },
   ]
 })
 
