@@ -17,8 +17,30 @@ export async function downloadResumeBytes(
   return new Uint8Array(await data.arrayBuffer())
 }
 
-/** Extracts plain text from a resume file's bytes. Supports .txt/.md (decoded directly) and
- * .pdf (via unpdf); .doc/.docx are accepted by the uploader but not handled here - returns
+/** A .docx unpacks to at most this much document XML; bigger is refused (zip bomb guard). */
+const DOCX_MAX_XML_BYTES = 20 * 1024 * 1024
+
+/** Plain text from a .docx's word/document.xml: paragraphs and breaks become newlines. */
+export function docxXmlToText(xml: string): string {
+  return xml
+    .replace(/<w:tab\/>/g, '\t')
+    .replace(/<w:(br|cr)\/>/g, '\n')
+    .replace(/<\/w:p>/g, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+/** Extracts plain text from a resume file's bytes. Supports .txt/.md (decoded directly),
+ * .pdf (via unpdf) and .docx (word/document.xml via fflate); .doc is not handled - returns
  * null for anything unsupported. */
 export async function bytesToResumePlainText(
   bucketKey: string,
@@ -39,7 +61,22 @@ export async function bytesToResumePlainText(
       return null
     }
   }
-  console.warn(`${LOG} unsupported resume file type (use PDF or TXT)`, { bucketKey })
+  if (lower.endsWith('.docx')) {
+    try {
+      const { unzipSync, strFromU8 } = await import('https://esm.sh/fflate@0.8.2')
+      const files = unzipSync(bytes, {
+        filter: (f: { name: string; originalSize: number }) =>
+          f.name === 'word/document.xml' && f.originalSize <= DOCX_MAX_XML_BYTES,
+      })
+      const xml = files['word/document.xml']
+      if (!xml) return null
+      return docxXmlToText(strFromU8(xml)) || null
+    } catch (e) {
+      console.error(`${LOG} DOCX text extraction failed`, e)
+      return null
+    }
+  }
+  console.warn(`${LOG} unsupported resume file type (use PDF, DOCX or TXT)`, { bucketKey })
   return null
 }
 
