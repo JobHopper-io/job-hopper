@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  MAX_JOB_AGE_DAYS,
   MIN_OPEN_JOBS,
+  isListableJob,
   buildRobots,
   buildSitemap,
   jobUrlPaths,
@@ -19,7 +21,8 @@ const job = (id, extra = {}) => ({
   company_name: `Acme ${id}`,
   location: 'Cleveland, OH 44104',
   role_category: 'operations',
-  posted_date: `2026-10-${String(id).padStart(2, '0')}T00:00:00Z`,
+  posted_date: `2026-11-${String(id).padStart(2, '0')}T00:00:00Z`,
+  created_at: '2026-11-01T00:00:00Z',
   closed_at: null,
   ...extra,
 });
@@ -40,16 +43,49 @@ test('a job maps to its role page and its role+city page', () => {
   assert.deepEqual(jobUrlPaths(job(1, { role_category: null })), []);
 });
 
+test(`only jobs posted (or created, without a posted date) in the last ${MAX_JOB_AGE_DAYS} days count`, () => {
+  const daysAgo = (d) => new Date(NOW.getTime() - d * 86400000).toISOString();
+  assert.equal(MAX_JOB_AGE_DAYS, 45);
+  assert.equal(isListableJob(job(1, { posted_date: daysAgo(44) }), NOW), true);
+  assert.equal(isListableJob(job(1, { posted_date: daysAgo(46) }), NOW), false);
+  assert.equal(isListableJob(job(1, { posted_date: daysAgo(46), created_at: daysAgo(1) }), NOW), false, 'posted_date wins');
+  assert.equal(isListableJob(job(1, { posted_date: null, created_at: daysAgo(10) }), NOW), true);
+  assert.equal(isListableJob(job(1, { posted_date: null, created_at: daysAgo(60) }), NOW), false);
+  assert.equal(isListableJob(job(1, { posted_date: null, created_at: null }), NOW), false);
+  assert.equal(isListableJob(job(1, { posted_date: daysAgo(1), closed_at: daysAgo(0) }), NOW), false);
+
+  // 4 recent + 3 old jobs: below the threshold, so the page isn't generated.
+  const old = [7, 8, 9].map((i) => job(i, { posted_date: daysAgo(90) }));
+  const recent = [1, 2, 3, 4].map((i) => job(i));
+  const plan = planListingPages([row('/jobs/operations/cleveland')], openJobsByPath([...recent, ...old], NOW), NOW);
+  assert.deepEqual(plan.dropped, ['/jobs/operations/cleveland']);
+});
+
+test('jobs with an open vacancy check are listed first, then likely open, then newest', () => {
+  const jobs = [
+    job(1, { vacancy_status: 'open' }),
+    job(9, { vacancy_status: 'unverified' }),
+    job(8),
+    job(2, { vacancy_status: 'likely_open' }),
+    job(3, { vacancy_status: 'open' }),
+  ];
+  const [page] = planListingPages([row('/jobs/operations/cleveland')], openJobsByPath(jobs, NOW), NOW).pages;
+  assert.deepEqual(
+    page.sample_listings.map((l) => l.title),
+    ['Ops Lead 3', 'Ops Lead 1', 'Ops Lead 2', 'Ops Lead 9', 'Ops Lead 8'],
+  );
+});
+
 test(`pages need ${MIN_OPEN_JOBS}+ open jobs; closed jobs never count or show`, () => {
   const jobs = [1, 2, 3, 4].map((i) => job(i));
-  const closed = job(9, { job_title: 'Closed role', closed_at: '2026-12-01T00:00:00Z' });
+  const closed = job(9, { job_title: 'Closed role', closed_at: '2026-12-01T00:00:00Z', posted_date: '2026-11-20T00:00:00Z' });
   const rows = [row('/jobs/operations/cleveland')];
 
-  let plan = planListingPages(rows, openJobsByPath([...jobs, closed]), NOW);
+  let plan = planListingPages(rows, openJobsByPath([...jobs, closed], NOW), NOW);
   assert.deepEqual(plan.pages, []);
   assert.deepEqual(plan.dropped, ['/jobs/operations/cleveland']);
 
-  plan = planListingPages(rows, openJobsByPath([...jobs, job(5), closed]), NOW);
+  plan = planListingPages(rows, openJobsByPath([...jobs, job(5), closed], NOW), NOW);
   assert.equal(plan.pages.length, 1);
   const page = plan.pages[0];
   assert.equal(page.job_count, 5);
@@ -60,7 +96,7 @@ test(`pages need ${MIN_OPEN_JOBS}+ open jobs; closed jobs never count or show`, 
 });
 
 test('stale or missing stored text falls back to the plain template with the live count', () => {
-  const jobs = openJobsByPath([1, 2, 3, 4, 5, 6].map((i) => job(i)));
+  const jobs = openJobsByPath([1, 2, 3, 4, 5, 6].map((i) => job(i)), NOW);
   const [stale] = planListingPages([row('/jobs/operations/cleveland')], jobs, NOW).pages;
   assert.equal(stale.h1, 'Operations Jobs in Cleveland, OH');
   assert.match(stale.meta_description, /^6 open operations jobs in Cleveland, OH, updated December 2026\./);
@@ -77,7 +113,7 @@ test('stale or missing stored text falls back to the plain template with the liv
 });
 
 test('rendered page: canonical, unique meta, UTM signup CTA, beacon, no JobPosting', () => {
-  const jobs = openJobsByPath([1, 2, 3, 4, 5].map((i) => job(i)));
+  const jobs = openJobsByPath([1, 2, 3, 4, 5].map((i) => job(i)), NOW);
   const [page] = planListingPages([row('/jobs/operations/cleveland')], jobs, NOW).pages;
   const html = renderListingPage(page, {
     siteUrl: 'https://job-hopper.io',

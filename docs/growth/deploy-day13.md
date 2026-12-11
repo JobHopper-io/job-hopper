@@ -15,8 +15,9 @@ Branch `growth/day13-organic`, built on `growth/day12-corporate`. Not deployed.
 
 ## Step 1: SEO pages
 
-- Listing pages are rebuilt at build time from open jobs (`closed_at is null`). The 10 newest are shown. Stored `sample_listings` and `job_count` are ignored.
-- Pages with fewer than 5 open jobs aren't generated, linked or put in the sitemap. On hosted data that's 598 generated and 9 dropped. `netlify.toml` sends a missing `/jobs/*` page to `/jobs/browse` (302), so a crawler never gets an empty SPA shell for it.
+- Listing pages are rebuilt at build time from jobs that aren't closed (`closed_at is null`) and were posted within `MAX_JOB_AGE_DAYS` (45) days. When `posted_date` is null, `created_at` is used instead. Stored `sample_listings` and `job_count` are ignored.
+- Up to 10 jobs are shown. Jobs whose latest vacancy check is `open` come first, then `likely_open`, then the rest, newest first within each group.
+- Pages with fewer than 5 such jobs aren't generated, linked or put in the sitemap. On hosted data on 2026-12-11, that's **1 listing page** (Engineering in New York, 6 jobs) and 606 dropped. Only 22 jobs qualify, all engineering, posted 2026-10-27 to 2026-11-08. They age out by 2026-12-23, so the page count reaches 0 unless job ingestion (stopped 2026-11-12) resumes. `netlify.toml` sends a missing `/jobs/*` page to `/jobs/browse` (302), so a crawler never gets an empty SPA shell for it.
 - Stored text is used only if it's under 30 days old and complete. Otherwise the page uses a plain template with the live count: for example, "518 open operations jobs in Cleveland, OH, updated December 2026." Today every page uses the template.
 - No `JobPosting` schema; the page markup is `ItemList` + `BreadcrumbList` only, as before.
 - The signup CTA carries `utm_source=seo&utm_medium=organic`. The beacon is unchanged.

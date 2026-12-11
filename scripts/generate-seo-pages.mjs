@@ -4,7 +4,7 @@
 //
 // Runs at Netlify build time, AFTER `vite build`. Reads the `seo_pages` table
 // (page list + text, populated independently by n8n) and the currently open jobs
-// (job_hopper_live, closed_at is null), and writes one crawlable static HTML file
+// (job_hopper_live: not closed, posted within MAX_JOB_AGE_DAYS), and writes one crawlable static HTML file
 // per page into `dist/<url_path>/index.html`, then `dist/sitemap.xml` and
 // `dist/robots.txt`. Listing pages are generated only with MIN_OPEN_JOBS+ open
 // jobs, list only open jobs, and fall back to plain template text when the
@@ -163,6 +163,28 @@ export const MIN_OPEN_JOBS = 5;
 export const STALE_TEXT_DAYS = 30;
 /** Most recent open jobs shown on a page. */
 export const LISTINGS_PER_PAGE = 10;
+/** Only jobs posted (or, without a posted_date, created) within this many days count. */
+export const MAX_JOB_AGE_DAYS = 45;
+/** Latest vacancy-check status order: confirmed open jobs are listed first. */
+const VACANCY_RANK = { open: 0, likely_open: 1 };
+
+/** posted_date, or created_at when the posting date is unknown. */
+export function jobDate(job) {
+  return job.posted_date ?? job.created_at ?? null;
+}
+
+/** Not closed, and posted/created within MAX_JOB_AGE_DAYS of `now`. */
+export function isListableJob(job, now = new Date()) {
+  if (job.closed_at) return false;
+  const t = new Date(jobDate(job) ?? NaN).getTime();
+  return t >= now.getTime() - MAX_JOB_AGE_DAYS * 86400000;
+}
+
+/** Vacancy-checked open first, then likely open, then the rest; newest first within each. */
+export function compareListings(a, b) {
+  const rank = (j) => VACANCY_RANK[j.vacancy_status] ?? 2;
+  return rank(a) - rank(b) || String(jobDate(b) ?? '').localeCompare(String(jobDate(a) ?? ''));
+}
 
 /** "Fort Worth" -> "fort-worth". Same shape as the url_path segments in seo_pages. */
 export function slugify(value) {
@@ -187,11 +209,14 @@ export function jobUrlPaths(job) {
   return paths;
 }
 
-/** Group open jobs by listing url_path. Closed jobs are dropped here too, whatever the query did. */
-export function openJobsByPath(jobs) {
+/**
+ * Group listable jobs (isListableJob) by url_path. Closed and old jobs are dropped here
+ * too, whatever the query did.
+ */
+export function openJobsByPath(jobs, now = new Date()) {
   const byPath = new Map();
   for (const job of jobs) {
-    if (job.closed_at) continue;
+    if (!isListableJob(job, now)) continue;
     for (const path of jobUrlPaths(job)) {
       if (!byPath.has(path)) byPath.set(path, []);
       byPath.get(path).push(job);
@@ -252,7 +277,7 @@ export function planListingPages(rows, jobsByPath, now = new Date()) {
     const fresh = generatedAt >= staleBefore && row.h1 && row.meta_description && row.intro_copy;
     const text = fresh ? row : templateText(row.url_path, jobs, now);
     const newest = [...jobs]
-      .sort((a, b) => String(b.posted_date ?? '').localeCompare(String(a.posted_date ?? '')))
+      .sort(compareListings)
       .slice(0, LISTINGS_PER_PAGE);
     pages.push({
       ...row,
@@ -840,27 +865,46 @@ async function main() {
     throw new Error(`Failed to query seo_pages: ${error.message}`);
   }
 
-  // Listing pages are rebuilt from currently open jobs: the stored job_count and
+  // Listing pages are rebuilt from currently open, recent jobs: the stored job_count and
   // sample_listings are a snapshot from whenever n8n last ran, and may list closed jobs.
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - MAX_JOB_AGE_DAYS * 86400000).toISOString();
   const openJobs = [];
   for (let from = 0; ; from += 1000) {
     const { data, error: jobsError } = await supabase
       .from('job_hopper_live')
-      .select('id, job_title, company_name, location, role_category, posted_date, closed_at')
+      .select('id, job_title, company_name, location, role_category, posted_date, created_at, closed_at')
       .is('closed_at', null)
+      .or(`posted_date.gte.${cutoff},and(posted_date.is.null,created_at.gte.${cutoff})`)
       .order('id')
       .range(from, from + 999);
     if (jobsError) throw new Error(`Failed to query job_hopper_live: ${jobsError.message}`);
     openJobs.push(...data);
     if (data.length < 1000) break;
   }
+  // Latest vacancy check per job, used only to list confirmed-open jobs first.
+  const ids = openJobs.map((j) => j.id);
+  const latestCheck = new Map();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error: checksError } = await supabase
+      .from('job_vacancy_checks')
+      .select('job_id, status, checked_at')
+      .in('job_id', ids.slice(i, i + 200));
+    if (checksError) throw new Error(`Failed to query job_vacancy_checks: ${checksError.message}`);
+    for (const c of data) {
+      const prev = latestCheck.get(c.job_id);
+      if (!prev || c.checked_at > prev.checked_at) latestCheck.set(c.job_id, c);
+    }
+  }
+  for (const job of openJobs) job.vacancy_status = latestCheck.get(job.id)?.status ?? null;
   const allRows = rows ?? [];
   const { pages: listingPages, dropped } = planListingPages(
     allRows.filter((r) => (r.page_type ?? 'listing') === 'listing'),
-    openJobsByPath(openJobs),
+    openJobsByPath(openJobs, now),
+    now,
   );
   console.log(
-    `${openJobs.length} open jobs; ${listingPages.length} listing page(s) with ${MIN_OPEN_JOBS}+ open jobs, ${dropped.length} below the threshold (not generated).`,
+    `${openJobs.length} open jobs from the last ${MAX_JOB_AGE_DAYS} days; ${listingPages.length} listing page(s) with ${MIN_OPEN_JOBS}+ of them, ${dropped.length} below the threshold (not generated).`,
   );
 
   // SIGNUP_URL decouples the CTA from this origin (the app may live elsewhere).
