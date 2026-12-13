@@ -10,7 +10,7 @@ import {
   type SendState,
   type SequenceRow,
 } from '../recovery-sequences.ts'
-import type { RecoveryCandidate } from '../revenue-recovery-segments.ts'
+import { RECOVERY_SEGMENT_PRIORITY, type RecoveryCandidate } from '../revenue-recovery-segments.ts'
 import { candidate } from './recovery-fixtures.ts'
 import { TEMPLATE_REGISTRY } from '../email-template-registry.ts'
 
@@ -241,4 +241,13 @@ Deno.test('recovery email: postal address and unsubscribe link in both text and 
   assert(o.text!.includes(`Job-Hopper, ${FOOTER.postalAddress}`))
   assert(o.text!.includes(FOOTER.unsubscribeUrl))
   assert(o.html!.includes(`Job-Hopper, ${FOOTER.postalAddress}`))
+})
+
+Deno.test('every recovery email: Reply-To the routed partnerships inbox, From name Job-Hopper Team', () => {
+  for (const segment of RECOVERY_SEGMENT_PRIORITY) {
+    for (const stage of [1, 2] as const) {
+      const o = recoverySendOptions({ candidate: cancelled('a'), segment, stage, footer: FOOTER })
+      assertEquals([o.replyTo, o.fromName], ['partnerships@job-hopper.co', 'Job-Hopper Team'], `${segment} s${stage}`)
+    }
+  }
 })

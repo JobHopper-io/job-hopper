@@ -156,13 +156,9 @@ export function replyToForCategory(category) {
   return category === 'university' ? REPLY_TO_UNIVERSITY : REPLY_TO_DEFAULT;
 }
 
-// From-name routing, same split as Reply-To. The from *address* never changes.
-export const FROM_NAME_UNIVERSITY = 'Job-Hopper University Partnerships';
-export const FROM_NAME_DEFAULT = 'Job-Hopper Partnerships';
-
-export function fromNameForCategory(category) {
-  return category === 'university' ? FROM_NAME_UNIVERSITY : FROM_NAME_DEFAULT;
-}
+// Decided 2026-12-14: outreach and recovery both send from MAILTRAP_FROM
+// (no-reply@job-hopper.io) as "Job-Hopper Team"; replies go to the Reply-To inbox above.
+export const FROM_NAME = 'Job-Hopper Team';
 
 export function fill(text, replacements) {
   let out = text;
@@ -390,8 +386,6 @@ Job-Hopper`,
 // /s/:token page link ([Jobs] and [Shortlist] are filled by renderOutreach from the
 // prospect's ready shortlist). It names only jobs on that shortlist.
 
-const PROSPECT_FROM_NAME = 'Job-Hopper';
-
 /** The public shortlist page for a token, UTM-tagged with the outreach campaign. */
 export function shortlistPageUrl(token, campaign) {
   return `${PARTNER_PAGE_BASE}/s/${encodeURIComponent(token)}?${utmQuery(campaign)}`;
@@ -441,7 +435,7 @@ export function renderOutreach({ subject: who, stage, campaign, senderName, vari
     if (!template) throw new Error(`No outreach template for ${category} stage ${stage}`);
     return {
       ...renderWith(template, replacements),
-      fromName: fromNameForCategory(category),
+      fromName: FROM_NAME,
       replyTo: replyToForCategory(category),
       templateKey: outreachTemplateKey(who, stage),
       variant: null,
@@ -474,7 +468,7 @@ export function renderOutreach({ subject: who, stage, campaign, senderName, vari
   return {
     ...filled,
     html: filled.html.replace(escapeHtml(url), `<a href="${escapeHtml(url)}">${escapeHtml(anchor)}</a>`),
-    fromName: PROSPECT_FROM_NAME,
+    fromName: FROM_NAME,
     // ponytail: job seekers reply to the general partnerships inbox (routed into
     // reply-ingest) until a job-seeker inbox exists.
     replyTo: REPLY_TO_DEFAULT,
