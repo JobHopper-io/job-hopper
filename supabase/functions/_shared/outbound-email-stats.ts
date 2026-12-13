@@ -67,3 +67,32 @@ export function summarizeOutboundEmails(rows: OutboundEventRow[]): {
       .sort((a, b) => b.sent - a.sent || String(a.campaign).localeCompare(String(b.campaign))),
   }
 }
+
+/** Sender-safety thresholds (mailbox-provider guidance): warn above these 7-day rates. */
+export const BOUNCE_RATE_WARN = 0.02
+export const COMPLAINT_RATE_WARN = 0.001
+
+export interface SendSafety {
+  sent: number
+  bounced: number
+  complained: number
+  bounceRate: number
+  complaintRate: number
+  bounceWarning: boolean
+  complaintWarning: boolean
+}
+
+/** Rates over sent emails; no sends means 0% and no warning. */
+export function sendSafety(sent: number, bounced: number, complained: number): SendSafety {
+  const bounceRate = sent > 0 ? bounced / sent : 0
+  const complaintRate = sent > 0 ? complained / sent : 0
+  return {
+    sent,
+    bounced,
+    complained,
+    bounceRate,
+    complaintRate,
+    bounceWarning: bounceRate > BOUNCE_RATE_WARN,
+    complaintWarning: complaintRate > COMPLAINT_RATE_WARN,
+  }
+}

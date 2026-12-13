@@ -8,7 +8,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4'
 import { categorizeUserLifecycle, subscriptionFlagsFromStatuses } from '../_shared/user-lifecycle-category.ts'
 import { callChatCompletion } from '../_shared/llm.ts'
-import { type OutboundEventRow, summarizeOutboundEmails } from '../_shared/outbound-email-stats.ts'
+import { type OutboundEventRow, sendSafety, summarizeOutboundEmails } from '../_shared/outbound-email-stats.ts'
 import { GROWTH_SUMMARY_SYSTEM, growthSummaryUserMessage } from '../_shared/growth-summary-prompt.ts'
 import { RECOVERY_SEGMENT_PRIORITY, SEGMENT_LABELS } from '../_shared/revenue-recovery-segments.ts'
 import { campaignByKey, campaignKeyForSegment, PROSPECT_CAMPAIGNS, VARIANTS } from '../_shared/campaigns.ts'
@@ -286,6 +286,23 @@ serve(async (req) => {
       }),
     )
 
+    // Sender safety: 7-day bounce / complaint rates for outreach (type 'outbound') and
+    // recovery. Exact counts (head queries), so no row cap; sent = not 'failed', as above.
+    const since7d = new Date(nowMs - 7 * DAY_MS).toISOString()
+    const countSends = async (type: string, column?: 'bounced_at' | 'complained_at') => {
+      let q = supabaseAdminClient.from('email_events').select('id', { count: 'exact', head: true })
+        .eq('type', type).neq('status', 'failed').gte('sent_at', since7d)
+      if (column) q = q.not(column, 'is', null)
+      const { count, error } = await q
+      if (error) throw new Error(`Failed to count ${type} email_events: ${error.message}`)
+      return count ?? 0
+    }
+    const safetyFor = async (type: string) => {
+      const [sent, bounced, complained] = await Promise.all([countSends(type), countSends(type, 'bounced_at'), countSends(type, 'complained_at')])
+      return sendSafety(sent, bounced, complained)
+    }
+    const [outreachSafety, recoverySafety] = await Promise.all([safetyFor('outbound'), safetyFor('recovery')])
+
     // Segments + funnel counts: one SQL function on the docs/growth/day1-audit.md base
     // population (excludes partner staff, license billing contacts, admins and
     // university-license subscriptions). It reads auth.users, hence an RPC.
@@ -559,6 +576,7 @@ serve(async (req) => {
           emailsBlocked: outbound.totals.blocked,
           emailsByCampaign: outbound.byCampaign,
         },
+        sendSafety7d: { outreach: outreachSafety, recovery: recoverySafety },
         revenue: {
           mrrCents,
           annualizedRevenueCents: mrrCents * 12,

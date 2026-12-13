@@ -37,6 +37,51 @@
     </p>
 
     <div v-else-if="report" class="space-y-8">
+      <!-- Sender safety: 7-day bounce / complaint rates -->
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Sender safety (last 7 days)
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          Bounce and spam-complaint rates over emails sent. Pause sending above 2% bounces or 0.1%
+          complaints: past those, inbox providers start filtering every email from this domain.
+        </p>
+        <p
+          v-for="row in sendSafetyRows.filter((r) => r.bounceWarning || r.complaintWarning)"
+          :key="`warn-${row.label}`"
+          role="alert"
+          class="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3"
+        >
+          <font-awesome-icon :icon="['fas', 'exclamation-triangle']" class="mr-2" aria-hidden="true" />
+          {{ row.label }}:
+          <span v-if="row.bounceWarning">bounce rate {{ formatRate(row.bounceRate) }} is above 2%.</span>
+          <span v-if="row.complaintWarning">complaint rate {{ formatRate(row.complaintRate) }} is above 0.1%.</span>
+          Pause these sends and check the list before sending more.
+        </p>
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="text-xs text-neutral-muted">
+              <th scope="col" class="pb-2 text-left font-medium">Stream</th>
+              <th scope="col" class="pb-2 text-right font-medium">Sent</th>
+              <th scope="col" class="pb-2 text-right font-medium">Bounces</th>
+              <th scope="col" class="pb-2 text-right font-medium">Complaints</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in sendSafetyRows" :key="row.label" class="border-t border-neutral-border">
+              <th scope="row" class="py-2 pr-4 text-left font-normal text-brand-charcoal">{{ row.label }}</th>
+              <td class="py-2 pr-4 text-right tabular-nums">{{ row.sent.toLocaleString() }}</td>
+              <td class="py-2 pr-4 text-right tabular-nums" :class="row.bounceWarning ? 'text-red-700 font-semibold' : 'text-brand-charcoal'">
+                {{ formatRate(row.bounceRate) }} <span class="text-xs text-neutral-muted">({{ row.bounced }})</span>
+              </td>
+              <td class="py-2 text-right tabular-nums" :class="row.complaintWarning ? 'text-red-700 font-semibold' : 'text-brand-charcoal'">
+                {{ formatRate(row.complaintRate) }} <span class="text-xs text-neutral-muted">({{ row.complained }})</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
       <!-- Day 1 baseline: segments + outbound funnel -->
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
@@ -528,6 +573,15 @@ const emailSendRate = computed(() => {
   return report.value.acquisition.emailsSent / report.value.acquisition.totalLeads
 })
 
+const sendSafetyRows = computed(() => {
+  if (!report.value) return []
+  const { outreach, recovery } = report.value.sendSafety7d
+  return [
+    { label: 'Outreach', ...outreach },
+    { label: 'Recovery', ...recovery },
+  ]
+})
+
 const segmentRows = computed(() => {
   const s = report.value?.segments
   if (!s) return []
@@ -663,6 +717,11 @@ const seatPipelineRows = computed(() => {
   }
   return rows
 })
+
+/** Two decimals, so the 0.1% complaint limit is readable. */
+function formatRate(rate: number): string {
+  return `${(rate * 100).toFixed(2)}%`
+}
 
 function formatPct(rate: number): string {
   return `${(rate * 100).toFixed(1)}%`
