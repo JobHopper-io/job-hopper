@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts'
-import { type OutboundEventRow, summarizeOutboundEmails } from '../outbound-email-stats.ts'
+import { type OutboundEventRow, sendSafety, summarizeOutboundEmails } from '../outbound-email-stats.ts'
 
 const row = (campaign: string | null, status: string, d = false, b = false, c = false, blocked: string | null = null): OutboundEventRow => ({
   campaign,
@@ -51,4 +51,12 @@ Deno.test('delivered/bounced/complained can never exceed sent (every status x ti
 
 Deno.test('no outbound rows -> zeros, no campaigns', () => {
   assertEquals(summarizeOutboundEmails([]), { totals: { sent: 0, delivered: 0, bounced: 0, complained: 0, blocked: 0 }, byCampaign: [] })
+})
+
+Deno.test('sendSafety: warns only strictly above 2% bounces / 0.1% complaints', () => {
+  assertEquals(sendSafety(0, 0, 0), { sent: 0, bounced: 0, complained: 0, bounceRate: 0, complaintRate: 0, bounceWarning: false, complaintWarning: false })
+  const atLimit = sendSafety(1000, 20, 1)
+  assertEquals([atLimit.bounceRate, atLimit.complaintRate, atLimit.bounceWarning, atLimit.complaintWarning], [0.02, 0.001, false, false])
+  const over = sendSafety(1000, 21, 2)
+  assertEquals([over.bounceWarning, over.complaintWarning], [true, true])
 })
