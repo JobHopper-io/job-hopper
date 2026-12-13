@@ -63,12 +63,13 @@ export interface RegisteredTemplate {
 // --- sample data (previews only) --------------------------------------------------------
 
 const SITE = 'https://job-hopper.io'
+const SAMPLE_POSTAL = '123 Sample St, Austin, TX 78701'
 const SAMPLE_FOOTER = {
   siteUrl: SITE,
   unsubscribeUrl: `${SITE}/unsubscribe?token=sample`,
   preferencesUrl: `${SITE}/settings/notifications`,
+  postalAddress: SAMPLE_POSTAL,
 }
-const SAMPLE_POSTAL = '123 Sample St, Austin, TX 78701'
 const SAMPLE_SENDER = 'Sam at Job-Hopper'
 /** Shown only in a campaign's offerVariant preview (real offers come from growth_settings). */
 const SAMPLE_OFFER = '[Offer line from growth_settings, if one is configured]'
