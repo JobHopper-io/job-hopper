@@ -147,7 +147,7 @@ Deno.test('user campaign labels map to existing recovery segments; no new segmen
   assertEquals(recoveryKeys, RECOVERY_SEGMENT_PRIORITY.flatMap((s) => [`recovery_${s}_s1`, `recovery_${s}_s2`]).sort())
   assertEquals(TEMPLATE_REGISTRY.some((t) => t.key.includes('welcome_back')), false)
   // a recovery send is unchanged: segment campaign tag, no variant
-  const o = recoverySendOptions({ candidate: candidate({ has_canceled_sub: true }), segment: 'no_login_30d', stage: 1, footer: { siteUrl: 'https://x', unsubscribeUrl: 'https://x/u', preferencesUrl: 'https://x/p' } })
+  const o = recoverySendOptions({ candidate: candidate({ has_canceled_sub: true }), segment: 'no_login_30d', stage: 1, footer: { siteUrl: 'https://x', unsubscribeUrl: 'https://x/u', preferencesUrl: 'https://x/p', postalAddress: null } })
   assertEquals([o.campaign, o.templateKey, o.variant], ['recovery_no_login_30d_s1', 'recovery_no_login_30d_s1', undefined])
 })
 

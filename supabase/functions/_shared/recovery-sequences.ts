@@ -105,8 +105,14 @@ export interface RecoverySendInput {
   candidate: RecoveryCandidate
   segment: RevenueRecoverySegmentKey
   stage: RecoveryStage
-  footer: { siteUrl: string; unsubscribeUrl: string; preferencesUrl: string }
+  footer: { siteUrl: string; unsubscribeUrl: string; preferencesUrl: string; postalAddress: string | null }
   offer?: string | null
+}
+
+/** Plain-text footer: postal address (CAN-SPAM) and the unsubscribe link, as in the HTML. */
+function recoveryTextFooter(footer: RecoverySendInput['footer']): string {
+  const address = footer.postalAddress ? `Job-Hopper, ${footer.postalAddress}\n` : ''
+  return `\n\n--\n${address}Unsubscribe: ${footer.unsubscribeUrl}`
 }
 
 /** The sendEmail options for one recovery email (everything but the DB client). */
@@ -129,7 +135,7 @@ export function recoverySendOptions(input: RecoverySendInput): Omit<SendEmailOpt
     to: c.email,
     subject: copy.subject,
     html: wrapAnnouncementWithFooter(plainTextToHtml(copy.body), footer),
-    text: copy.body,
+    text: copy.body + recoveryTextFooter(footer),
     category: 'recovery',
     profileId: c.profile_id,
     eventType: 'recovery',

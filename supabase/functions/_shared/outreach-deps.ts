@@ -170,7 +170,7 @@ export function createOutreachDeps(
         prospectId: subject.kind === 'prospect' ? subject.id : null,
         payload: { sequence_key: `outreach_${campaign}`, stage },
         supabase: db,
-      })
+      }, { postalAddress })
       return { success: result.success, emailEventId: result.emailEventId, error: result.error }
     },
   }

@@ -9,6 +9,7 @@
 
 import type { SendEmailResult } from "./email-provider.ts"
 import { sendEmailViaProvider } from "./email-provider.ts"
+import { escapeHtml } from "./email-templates.ts"
 import { isValidUnsubscribeUrl, normalizeEmail } from "./unsubscribe-token.ts"
 
 export type { SendEmailResult }
@@ -92,6 +93,26 @@ export function listUnsubscribeHeaders(unsubscribeUrl: string): Record<string, s
 export interface SendEmailDeps {
   isSuppressed?: SuppressionCheck
   send?: typeof sendEmailViaProvider
+  /** Defaults to the OUTBOUND_POSTAL_ADDRESS secret. */
+  postalAddress?: string | null
+}
+
+/**
+ * CAN-SPAM: every marketing email shows a physical postal address. Null when it does: the
+ * OUTBOUND_POSTAL_ADDRESS secret is set and appears in every body part the email has.
+ */
+export function missingPostalAddressReason(
+  options: Pick<SendEmailOptions, "html" | "text">,
+  postalAddress: string | null | undefined,
+): string | null {
+  const address = postalAddress?.trim()
+  if (!address) return "OUTBOUND_POSTAL_ADDRESS is not set"
+  if (!options.html && !options.text) return "marketing email has no body"
+  if (options.html && !options.html.includes(address) && !options.html.includes(escapeHtml(address))) {
+    return "marketing email HTML has no postal address"
+  }
+  if (options.text && !options.text.includes(address)) return "marketing email text has no postal address"
+  return null
 }
 
 /** emailEventId: id of the email_events row logged for this send (null when not logged). */
@@ -103,10 +124,15 @@ export async function sendEmail(
   const send = deps.send ?? sendEmailViaProvider
   const toDomain = options.to.split("@")[1] ?? null
 
-  let blockedReason: string | null =
-    options.kind === "marketing" && !isValidUnsubscribeUrl(options.unsubscribeUrl)
+  let blockedReason: string | null = null
+  if (options.kind === "marketing") {
+    blockedReason = !isValidUnsubscribeUrl(options.unsubscribeUrl)
       ? "marketing email has no valid unsubscribe link"
-      : null
+      : missingPostalAddressReason(
+        options,
+        "postalAddress" in deps ? deps.postalAddress : Deno.env.get("OUTBOUND_POSTAL_ADDRESS"),
+      )
+  }
   if (!blockedReason) {
     try {
       if (await isSuppressed(options.to, options.kind)) blockedReason = "address is suppressed"
