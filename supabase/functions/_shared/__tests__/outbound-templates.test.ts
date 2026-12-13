@@ -82,7 +82,14 @@ Deno.test('routing: Reply-To is a monitored job-hopper.co inbox; template keys p
   const uni = renderOutreach({ subject: { kind: 'lead', lead: LEADS.university }, stage: 2, campaign: 'nov', senderName: SENDER })
   assertEquals([uni.replyTo, uni.templateKey], [REPLY_TO_UNIVERSITY, 'outreach_university_s2'])
   const p = renderOutreach({ subject: prospectSubject(), stage: 1, campaign: 'find_your_next_job', variant: 'a', senderName: SENDER })
-  assertEquals([p.replyTo, p.templateKey, p.fromName], [REPLY_TO_DEFAULT, 'outreach_find_your_next_job_s1_a', 'Job-Hopper'])
+  assertEquals([p.replyTo, p.templateKey, p.fromName], [REPLY_TO_DEFAULT, 'outreach_find_your_next_job_s1_a', 'Job-Hopper Team'])
+})
+
+Deno.test('every outreach email: Reply-To a routed inbox, From name Job-Hopper Team', () => {
+  for (const { who, stage, r } of allEmails()) {
+    assert([REPLY_TO_DEFAULT, REPLY_TO_UNIVERSITY].includes(r.replyTo), `${who} s${stage}: ${r.replyTo}`)
+    assertEquals(r.fromName, 'Job-Hopper Team', `${who} s${stage}`)
+  }
 })
 
 Deno.test('prospect personalization: first name and target role, with safe fallbacks', () => {

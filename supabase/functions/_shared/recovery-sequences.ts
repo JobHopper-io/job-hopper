@@ -23,6 +23,7 @@
 import { maskEmail } from './admin-prospects.ts'
 import type { SendEmailOptions } from './email.ts'
 import { wrapAnnouncementWithFooter } from './email-templates.ts'
+import { FROM_NAME, REPLY_TO_DEFAULT } from './outbound-templates.mjs'
 import { buildSegmentCopy, plainTextToHtml, recoveryCampaign, type RecoveryStage } from './revenue-recovery-copy.ts'
 import {
   assignSegment,
@@ -137,6 +138,9 @@ export function recoverySendOptions(input: RecoverySendInput): Omit<SendEmailOpt
     html: wrapAnnouncementWithFooter(plainTextToHtml(copy.body), footer),
     text: copy.body + recoveryTextFooter(footer),
     category: 'recovery',
+    fromName: FROM_NAME,
+    // Monitored inbox routed into reply-ingest, same as outreach.
+    replyTo: REPLY_TO_DEFAULT,
     profileId: c.profile_id,
     eventType: 'recovery',
     templateKey: campaign,

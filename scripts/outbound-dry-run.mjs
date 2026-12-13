@@ -18,7 +18,7 @@ import { makeFooterFor, readFooterConfig } from './outbound-unsubscribe.mjs';
 import {
   fill,
   firstName,
-  fromNameForCategory,
+  FROM_NAME,
   GENERIC_TEMPLATES,
   partnerLeadUrl,
   renderHtmlBody,
@@ -50,9 +50,7 @@ const renderTemplate = (category, lead, campaign) => renderSharedTemplate(catego
 // supabase/functions/_shared/outbound-templates.mjs (shared with the outreach-sequences
 // edge function); re-exported here for existing importers.
 export {
-  FROM_NAME_DEFAULT,
-  FROM_NAME_UNIVERSITY,
-  fromNameForCategory,
+  FROM_NAME,
   REPLY_TO_DEFAULT,
   REPLY_TO_UNIVERSITY,
   replyToForCategory,
@@ -619,7 +617,7 @@ export function buildDedupedSends(candidateRenders, campaign, footerFor) {
         merged: false,
         category: primary.category,
         replyTo: replyToForCategory(primary.category),
-        fromName: fromNameForCategory(primary.category),
+        fromName: FROM_NAME,
         contact_email: group[0].contact_email,
         orgNames,
         subject,
@@ -648,7 +646,7 @@ export function buildDedupedSends(candidateRenders, campaign, footerFor) {
       mixedCategories: categories.length > 1 ? categories : null,
       category: primary.category,
       replyTo: replyToForCategory(primary.category),
-      fromName: fromNameForCategory(primary.category),
+      fromName: FROM_NAME,
       contact_email: group[0].contact_email,
       orgNames,
       subject,
@@ -1018,11 +1016,8 @@ function selfTestDedup() {
   console.assert(replyToForCategory('career_partner') === 'partnerships@job-hopper.co', 'career_partner category routes to partnerships inbox');
   console.assert(merged1.replyTo === 'university-partnerships@job-hopper.co' && solo1.replyTo === 'university-partnerships@job-hopper.co', 'university sends carry the university-partnerships Reply-To');
 
-  // From-name routing: same university-vs-everyone-else split as Reply-To.
-  console.assert(fromNameForCategory('university') === 'Job-Hopper University Partnerships', 'university category gets the University Partnerships from-name');
-  console.assert(fromNameForCategory('employer') === 'Job-Hopper Partnerships', 'employer category gets the default from-name');
-  console.assert(fromNameForCategory('career_partner') === 'Job-Hopper Partnerships', 'career_partner category gets the default from-name');
-  console.assert(merged1.fromName === 'Job-Hopper University Partnerships' && solo1.fromName === 'Job-Hopper University Partnerships', 'university sends carry the University Partnerships from-name');
+  // From-name: every outreach email is "Job-Hopper Team" (decided 2026-12-14).
+  console.assert(merged1.fromName === 'Job-Hopper Team' && solo1.fromName === 'Job-Hopper Team', 'outreach sends carry the Job-Hopper Team from-name');
 
   // Cross-category duplicate: flagged, falls back to primary (first/highest-scored) lead's template.
   const d = empLead('Acme Corp', 'shared2@x.com', 'Pat Lee');
@@ -1034,7 +1029,7 @@ function selfTestDedup() {
   console.assert(r2.sends.length === 1 && r2.sends[0].mixedCategories?.length === 2, 'mixed-category group should be flagged');
   console.assert(r2.sends[0].category === 'employer', 'mixed group uses first/highest-scored lead\'s category');
   console.assert(r2.sends[0].replyTo === 'partnerships@job-hopper.co', 'mixed group resolving to a non-university primary routes to the partnerships inbox');
-  console.assert(r2.sends[0].fromName === 'Job-Hopper Partnerships', 'mixed group resolving to a non-university primary gets the default from-name');
+  console.assert(r2.sends[0].fromName === 'Job-Hopper Team', 'mixed group resolving to a non-university primary also sends as Job-Hopper Team');
 
   // career_partner: new template, real link to /career-coaches, [Organization] token
   // (distinct from university's [School Name] / employer's [Company]).
