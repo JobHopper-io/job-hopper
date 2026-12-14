@@ -66,6 +66,8 @@ const adminPaths = [
   '/admin/growth-dashboard',
   '/admin/revenue-recovery',
   '/admin/reply-classification',
+  '/admin/calls',
+  '/admin/call-queue',
   '/admin/email-approvals',
   '/admin/referrals',
 ]
@@ -394,6 +396,16 @@ const router = createRouter({
       path: '/admin/institutional-leads',
       name: 'admin-institutional-leads',
       component: () => import('../views/AdminInstitutionalLeads.vue'),
+    },
+    {
+      path: '/admin/calls',
+      name: 'admin-calls',
+      component: () => import('../views/AdminCalls.vue'),
+    },
+    {
+      path: '/admin/call-queue',
+      name: 'admin-call-queue',
+      component: () => import('../views/AdminCallQueue.vue'),
     },
     {
       path: '/admin/reply-classification',

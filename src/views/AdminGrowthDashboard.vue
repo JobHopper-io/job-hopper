@@ -287,6 +287,40 @@
 
       <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
         <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
+          Sales calls
+        </h2>
+        <p class="text-sm text-neutral-body mb-5">
+          Completed calls with a known person, then a meeting or demo within 14 days (organizations reaching the
+          meeting stage or later) and payment within 30 days (a completed checkout, or the organization won).
+          Totals: {{ report.callFunnel.totals.calls.toLocaleString() }} calls,
+          {{ report.callFunnel.totals.meetings.toLocaleString() }} meetings, {{ report.callFunnel.totals.paid.toLocaleString() }} paid.
+        </p>
+        <div class="grid lg:grid-cols-3 gap-6">
+          <table v-for="group in callFunnelGroups" :key="group.title" class="w-full text-sm">
+            <caption class="text-left text-xs font-medium text-neutral-muted mb-2">{{ group.title }}</caption>
+            <thead>
+              <tr class="text-xs text-neutral-muted text-left">
+                <th scope="col" class="pb-1 font-medium"><span class="sr-only">{{ group.title }}</span></th>
+                <th scope="col" class="pb-1 font-medium text-right">Calls</th>
+                <th scope="col" class="pb-1 font-medium text-right">Meeting</th>
+                <th scope="col" class="pb-1 font-medium text-right">Paid</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="!group.rows.length"><td colspan="4" class="py-2 text-neutral-muted">No calls yet.</td></tr>
+              <tr v-for="row in group.rows" :key="row.key" class="border-t border-neutral-border">
+                <th scope="row" class="py-1.5 pr-2 text-left font-normal text-brand-charcoal">{{ row.key.replace(/_/g, ' ') }}</th>
+                <td class="py-1.5 text-right tabular-nums">{{ row.calls }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ row.meetings }}</td>
+                <td class="py-1.5 text-right tabular-nums">{{ row.paid }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+        <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">
           Closed jobs
         </h2>
         <p class="text-sm text-neutral-body mb-5">
@@ -607,6 +641,16 @@ const referralRows = computed(() => {
       hint: `waiting for approval; reward amount: users ${amountHint(user.rewardAmountSet)}, ambassadors ${amountHint(amb.rewardAmountSet)}`,
     },
     { label: 'Approved rewards', user: user.approved, ambassador: amb.approved, hint: 'paid out by hand' },
+  ]
+})
+
+const callFunnelGroups = computed(() => {
+  const f = report.value?.callFunnel
+  if (!f) return []
+  return [
+    { title: 'By rep', rows: f.byRep },
+    { title: 'By audience', rows: f.byAudience },
+    { title: 'By objection', rows: f.byObjection },
   ]
 })
 

@@ -55,6 +55,12 @@ export function b2cFunnelChartRows(report: GrowthDashboardReport): { label: stri
   ]
 }
 
+export interface CallFunnelRow {
+  calls: number
+  meetings: number
+  paid: number
+}
+
 export interface GrowthDashboardReport {
   b2c: {
     totalSignups: number
@@ -175,6 +181,17 @@ export interface GrowthDashboardReport {
     qrCampaigns: { campaign: string; scans: number; scans30d: number; signups: number }[]
     /** Widget signups per embedding host (utm_campaign). */
     widgetHosts: { host: string; signups: number }[]
+  }
+  /**
+   * Completed sales calls with a person -> meeting/demo within 14 days (institutional lead
+   * reached meeting or later) -> paid within 30 days (completed checkout, or lead won).
+   * byObjection: a call with two objections counts in both; 'none' = no objections.
+   */
+  callFunnel: {
+    totals: CallFunnelRow
+    byRep: (CallFunnelRow & { key: string })[]
+    byAudience: (CallFunnelRow & { key: string })[]
+    byObjection: (CallFunnelRow & { key: string })[]
   }
   /** Background vacancy checks (check-job-vacancies), per job from its latest check. */
   closedJobs: {
