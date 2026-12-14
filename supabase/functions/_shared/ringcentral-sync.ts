@@ -22,6 +22,8 @@ export interface SyncResult {
   inserted?: number
   updated?: number
   unmatched?: number
+  /** queue-started calls this run attached a RingCentral call to */
+  claimed?: number
   outboundAnnouncement?: boolean
   error?: string
 }
@@ -55,14 +57,15 @@ export async function runRingCentralSync(
     const records = await fetchCompanyCallLog(cfg, token, window, fetchFn)
     const rows = records.map((r) => mapCallLogRecord(r, settings, since)).filter((r): r is SyncedCallRow => r !== null)
 
-    let inserted = 0, updated = 0, unmatched = 0
+    let inserted = 0, updated = 0, unmatched = 0, claimed = 0
     for (let i = 0; i < rows.length; i += BATCH) {
       const { data, error } = await db.rpc('upsert_ringcentral_calls', { p_calls: rows.slice(i, i + BATCH) })
       if (error) throw new Error(`upsert_ringcentral_calls: ${error.message}`)
-      const counts = (data ?? {}) as { inserted?: number; updated?: number; unmatched?: number }
+      const counts = (data ?? {}) as { inserted?: number; updated?: number; unmatched?: number; claimed?: number }
       inserted += counts.inserted ?? 0
       updated += counts.updated ?? 0
       unmatched += counts.unmatched ?? 0
+      claimed += counts.claimed ?? 0
     }
 
     const { error: saveError } = await db.from('ringcentral_sync_state').update({
@@ -73,7 +76,7 @@ export async function runRingCentralSync(
     }).eq('id', 1)
     if (saveError) throw new Error(`state save: ${saveError.message}`)
 
-    return { ...result, fetched: records.length, mapped: rows.length, inserted, updated, unmatched, outboundAnnouncement: settings.outboundAnnouncement }
+    return { ...result, fetched: records.length, mapped: rows.length, inserted, updated, unmatched, claimed, outboundAnnouncement: settings.outboundAnnouncement }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     await db.from('ringcentral_sync_state').update({ last_run_at: now.toISOString(), last_error: message.slice(0, 500) }).eq('id', 1)

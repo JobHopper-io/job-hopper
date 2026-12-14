@@ -50,7 +50,7 @@ begin
     jsonb_build_object('ringcentral_call_id', 'rc-t2', 'occurred_at', '2026-12-15T12:05:00Z', 'direction', 'inbound', 'duration_seconds', 12,
       'result', 'Missed', 'status', 'no_answer', 'counterpart_phone', '+15125550199', 'has_recording', false,
       'recording_consent', null, 'consent_reason', 'not_recorded', 'transcript_status', 'not_recorded')));
-  assert r = '{"inserted": 2, "updated": 0, "unmatched": 1}'::jsonb, 'first upsert: ' || r::text;
+  assert r = '{"inserted": 2, "updated": 0, "unmatched": 1, "claimed": 0}'::jsonb, 'first upsert: ' || r::text;
   assert (select prospect_id from public.calls where ringcentral_call_id = 'rc-t1') = v_prosp, 'rc-t1 matched';
 
   select id into v_call from public.calls where ringcentral_call_id = 'rc-t2';
@@ -59,7 +59,7 @@ begin
     jsonb_build_object('ringcentral_call_id', 'rc-t2', 'occurred_at', '2026-12-15T12:05:00Z', 'direction', 'inbound', 'duration_seconds', 13,
       'result', 'Missed', 'status', 'no_answer', 'counterpart_phone', '+15125550199', 'has_recording', false,
       'recording_consent', null, 'consent_reason', 'not_recorded', 'transcript_status', 'not_recorded')));
-  assert r = '{"inserted": 0, "updated": 1, "unmatched": 0}'::jsonb, 're-read: ' || r::text;
+  assert r = '{"inserted": 0, "updated": 1, "unmatched": 0, "claimed": 0}'::jsonb, 're-read: ' || r::text;
   assert (select duration_seconds = 13 and institutional_lead_id = v_lead and disposition = 'follow_up' and transcript_status = 'manual_notes'
           from public.calls where id = v_call), 're-read must keep triage assignment, disposition and manual notes';
   raise notice 'PASS upsert_ringcentral_calls (insert, triage, re-read keeps admin choices)';
