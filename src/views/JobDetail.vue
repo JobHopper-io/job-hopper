@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { jobsAPI } from '@/lib/jobs'
 import { resumeProductsAPI } from '@/lib/resumeProducts'
+import { adviceFailureText, watchAdviceUntilTerminal } from '@/lib/resumeAdviceWatch'
 import { premiumInsightsAPI, premiumInsightsFreemiumReassurance } from '@/lib/premiumInsights'
 import { mapPremiumInsightsClientError } from '@/lib/premiumInsightsErrors'
 import { skillsGapAPI } from '@/lib/skillsGap'
@@ -122,36 +123,28 @@ async function loadTailoringPurchase(matchId: string) {
   advicePurchase.value = data
 }
 
-// Fulfillment is asynchronous: the edge function returns 200 immediately and the row
-// reaches a terminal status later, either from the n8n result or from the stale-row
-// sweeper in run-scheduled-jobs. Poll past the sweeper's 10-minute threshold so a
-// stuck row resolves to 'failed' on screen instead of spinning forever.
-const ADVICE_POLL_INTERVAL_MS = 3000
-const ADVICE_POLL_TIMEOUT_MS = 12 * 60 * 1000
-
+// The row reaches a terminal status inside the edge function's request, or from the
+// stale-row sweeper (failed + refunded) if the worker dies. Watch with no deadline; opening
+// the page again resumes the watch.
 let advicePollActive = false
 let advicePollCancelled = false
-
-function isTerminalAdviceStatus(status: ResumeProduct['status'] | undefined): boolean {
-  return status === 'complete' || status === 'failed' || status === 'cancelled'
-}
+const adviceSlow = ref(false)
 
 async function pollAdviceUntilTerminal(matchId: string) {
   if (advicePollActive) return
   advicePollActive = true
-  const deadline = Date.now() + ADVICE_POLL_TIMEOUT_MS
+  adviceSlow.value = false
   try {
-    while (!advicePollCancelled && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, ADVICE_POLL_INTERVAL_MS))
-      if (advicePollCancelled) return
-      await loadTailoringPurchase(matchId)
-      const status = advicePurchase.value?.status
-      if (!status || isTerminalAdviceStatus(status)) return
-    }
-    if (!advicePollCancelled) {
-      tailoringError.value =
-        'Resume advice is taking longer than expected. Refresh the page to check again.'
-    }
+    await watchAdviceUntilTerminal(matchId, {
+      isCancelled: () => advicePollCancelled,
+      load: (id) => resumeProductsAPI.getTailoringPurchaseForMatch(id),
+      onUpdate: (row) => {
+        advicePurchase.value = row
+      },
+      onSlow: () => {
+        adviceSlow.value = true
+      },
+    })
   } finally {
     advicePollActive = false
   }
@@ -223,11 +216,9 @@ const showResumeAdviceButton = computed(() => {
 
 const adviceFailed = computed(() => advicePurchase.value?.status === 'failed')
 
-const adviceErrorMessage = computed(() => {
-  const p = advicePurchase.value
-  if (p?.status !== 'failed') return null
-  return p.error_message?.trim() || 'Resume advice could not be generated.'
-})
+const adviceErrorMessage = computed(() =>
+  advicePurchase.value?.status === 'failed' ? adviceFailureText(advicePurchase.value) : null,
+)
 
 // A terminal 'complete' always outranks a prior transient error: an earlier poll may
 // have timed out (or briefly seen a failure) before the callback wrote the result.
@@ -241,7 +232,11 @@ watch(
 const tailoringStatusLabel = computed(() => {
   const p = advicePurchase.value
   if (!p || p.status === 'cancelled') return null
-  if (p.status === 'pending') return 'Generating resume advice'
+  if (p.status === 'pending') {
+    return adviceSlow.value
+      ? 'Still generating resume advice. This can take a few minutes; you can leave and come back.'
+      : 'Generating resume advice'
+  }
   if (p.status === 'failed') return 'Resume advice failed'
   return null
 })
@@ -946,7 +941,7 @@ async function executeTailoringCheckout() {
                   class="mt-0.5 shrink-0"
                   aria-hidden="true"
                 />
-                <span>{{ adviceErrorMessage }} You can try again.</span>
+                <span>{{ adviceErrorMessage }}</span>
               </div>
               <div
                 v-else-if="tailoringStatusLabel"
