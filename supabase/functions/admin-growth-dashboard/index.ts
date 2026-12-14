@@ -395,6 +395,15 @@ serve(async (req) => {
       closed_by_host: Record<string, number>; would_hide_users: number; would_hide_matches: number; hide_closed_jobs: boolean
     }>
 
+    // Sales calls (migration 20261218130000): completed calls -> meeting in 14 days -> paid in 30 days.
+    const { data: callData, error: callError } = await supabaseAdminClient.rpc('call_funnel_counts')
+    if (callError) throw new Error(`Failed to load call_funnel_counts: ${callError.message}`)
+    type CallFunnelRow = { key: string; calls: number; meetings: number; paid: number }
+    const callFunnel = (callData ?? {}) as Partial<{
+      totals: { calls: number; meetings: number; paid: number }
+      by_rep: CallFunnelRow[]; by_audience: CallFunnelRow[]; by_objection: CallFunnelRow[]
+    }>
+
     // Prospect review queue (/admin/prospects): reviewed = approved or rejected.
     const [{ count: prospectsReviewed, error: reviewedError }, { count: prospectsApproved, error: approvedError }] = await Promise.all([
       supabaseAdminClient.from('prospects').select('id', { count: 'exact', head: true }).neq('review_status', 'pending'),
@@ -512,6 +521,12 @@ serve(async (req) => {
             campaign: c.campaign, scans: c.scans, scans30d: c.scans_30d, signups: c.signups,
           })),
           widgetHosts: org.widget_hosts ?? [],
+        },
+        callFunnel: {
+          totals: callFunnel.totals ?? { calls: 0, meetings: 0, paid: 0 },
+          byRep: callFunnel.by_rep ?? [],
+          byAudience: callFunnel.by_audience ?? [],
+          byObjection: callFunnel.by_objection ?? [],
         },
         closedJobs: {
           checked: cj.checked ?? 0,
