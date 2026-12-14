@@ -1,5 +1,5 @@
 /**
- * Every marketing and outreach email template, plus the bulk-license proposal documents, in one list: recovery (2 stages per B2C
+ * Every marketing and outreach email template, plus the bulk-license proposal documents and the call scripts, in one list: recovery (2 stages per B2C
  * segment), institutional outreach (4 stages per lead category) and job-seeker outreach
  * (4 stages per campaign in campaigns.ts, one template per A/B variant, locked campaigns
  * included so their copy can be reviewed). Transactional templates (receipts, digests, alerts) are not here and are
@@ -30,11 +30,14 @@ import { type Campaign, PROSPECT_CAMPAIGNS, type Variant, VARIANTS, variantCopy 
 import { buildSegmentCopy, recoveryCampaign, type RecoveryStage, type SegmentCopyContext } from './revenue-recovery-copy.ts'
 import { recoverySendOptions } from './recovery-sequences.ts'
 import { PROPOSAL_CATEGORIES, type ProposalCategory, type ProposalLead, proposalSource, proposalTemplateKey, renderProposal } from './proposal-template.ts'
+import { AUDIENCE_LABELS, CALL_SCRIPT_AUDIENCES, callScriptKey, callScriptSource, renderCallScript, SAMPLE_SCRIPT_CONTEXT } from './call-scripts.ts'
+import type { ScriptAudience } from './call-queue.ts'
 import { RECOVERY_SEGMENT_PRIORITY, type RecoveryCandidate, type RevenueRecoverySegmentKey, SEGMENT_LABELS } from './revenue-recovery-segments.ts'
 
 /** proposal: a downloadable bulk-license document, not an email; no footer, and its pricing
- * placeholders are left for management to fill in. Gated the same way. */
-export type TemplateKind = 'recovery' | 'outreach' | 'proposal'
+ * placeholders are left for management to fill in. call_script: what a rep says on a call
+ * (call-scripts.ts), shown in /admin/call-queue. Both gated the same way. */
+export type TemplateKind = 'recovery' | 'outreach' | 'proposal' | 'call_script'
 
 export interface RenderedPreview {
   subject: string
@@ -184,6 +187,26 @@ function proposalEntry(category: ProposalCategory): RegisteredTemplate {
   }
 }
 
+function callScriptEntry(audience: ScriptAudience): RegisteredTemplate {
+  return {
+    key: callScriptKey(audience),
+    sequence: 'call_scripts',
+    sequenceLabel: 'Call scripts',
+    stage: 1,
+    kind: 'call_script',
+    variant: null,
+    locked: false,
+    source: () => callScriptSource(audience),
+    render: () => {
+      const text = renderCallScript(audience, SAMPLE_SCRIPT_CONTEXT).text ?? '(withheld: breaks a script rule)'
+      const html = `<pre style="white-space: pre-wrap; font-family: inherit;">${
+        text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      }</pre>`
+      return { subject: `Call script: ${AUDIENCE_LABELS[audience]}`, html, text }
+    },
+  }
+}
+
 const STAGES = Array.from({ length: OUTREACH_STAGES }, (_, i) => i + 1)
 
 export const TEMPLATE_REGISTRY: readonly RegisteredTemplate[] = [
@@ -191,6 +214,7 @@ export const TEMPLATE_REGISTRY: readonly RegisteredTemplate[] = [
   ...Object.keys(CATEGORY_LABELS).flatMap((category) => STAGES.map((stage) => leadEntry(category, stage))),
   ...PROSPECT_CAMPAIGNS.flatMap((c) => STAGES.flatMap((stage) => VARIANTS.map((v) => campaignEntry(c, stage, v)))),
   ...PROPOSAL_CATEGORIES.map(proposalEntry),
+  ...CALL_SCRIPT_AUDIENCES.map(callScriptEntry),
 ]
 
 export const templateByKey = (key: string) => TEMPLATE_REGISTRY.find((t) => t.key === key) ?? null
