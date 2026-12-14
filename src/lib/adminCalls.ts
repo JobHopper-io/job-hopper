@@ -53,6 +53,16 @@ export interface AdminCallRow {
   extraction: { goals: string[]; needs: string[]; next_steps: string[]; suggested_disposition: string | null } | null
 }
 
+/** Counts from one ringcentral-sync run (no numbers or names). */
+export interface RingCentralSyncResult {
+  skipped?: 'not_configured'
+  fetched?: number
+  inserted?: number
+  updated?: number
+  unmatched?: number
+  claimed?: number
+}
+
 /** A post-call follow-up email; never sent until a rep approves it. */
 export interface CallFollowUpDraft {
   id: string
@@ -104,4 +114,6 @@ export const adminCallsAPI = {
   approveFollowUp: (draftId: string, subject: string, body: string) =>
     invoke<{ ok: true; emailEventId: string | null }>({ action: 'approve_followup', draftId, subject, body }),
   discardFollowUp: (draftId: string) => invoke<{ ok: true }>({ action: 'discard_followup', draftId }),
+  /** One RingCentral sync right away; the scheduled sync runs every few days. */
+  syncNow: () => invoke<{ result: RingCentralSyncResult }>({ action: 'sync' }),
 }

@@ -1,6 +1,6 @@
 // Admin-only backend for /admin/calls: the manual call-notes fallback (paste notes ->
 // extraction), the RingCentral triage list (unmatched calls), call dispositions and the
-// post-call follow-up drafts (sent only when a rep approves one).
+// post-call follow-up drafts (sent only when a rep approves one), and "Sync now" for RingCentral.
 // Logic, validation and tests: _shared/admin-calls.ts and _shared/call-extraction.ts.
 // Phone numbers and emails leave the server masked.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
@@ -13,6 +13,7 @@ import { callChatCompletion } from '../_shared/llm.ts'
 import { sendEmail } from '../_shared/email.ts'
 import { outreachFooter, renderHtmlBody, REPLY_TO_DEFAULT } from '../_shared/outbound-templates.mjs'
 import { getFooterLinksForProfile } from '../_shared/unsubscribe-token.ts'
+import { runRingCentralSync } from '../_shared/ringcentral-sync.ts'
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? ''
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
@@ -297,6 +298,10 @@ serve(createAdminCallsHandler({
     if (error) throw new Error(`call_followup_drafts discard: ${error.message}`)
     return (data ?? []).length > 0
   },
+
+  // Upserts are idempotent and the window overlaps, so a manual run alongside the
+  // scheduled one is harmless; neither moves the other's schedule.
+  syncNow: () => runRingCentralSync(db, Deno.env, new Date()),
 
   siteUrl: Deno.env.get('SITE_URL') || 'https://job-hopper.io',
   chat: callChatCompletion,
