@@ -3,7 +3,7 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.57.4'
 
 export const RESUME_CHECK_BUCKET = 'resume-checks'
-/** Also the bucket's file_size_limit (migration 20261212130000). */
+/** Also the bucket's file_size_limit (migration 20261214140000). */
 export const RESUME_CHECK_MAX_BYTES = 5 * 1024 * 1024
 export const JOB_DESCRIPTION_MAX_CHARS = 15_000
 /** Checks one IP may run per rolling 24 hours. */

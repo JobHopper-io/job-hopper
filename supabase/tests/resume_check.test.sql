@@ -1,6 +1,6 @@
--- Resume Check storage and table (20261212130000_resume_check.sql). Local stack, rolled back:
+-- Resume Check storage and table (20261214140000_resume_check.sql). Local stack, rolled back:
 --   PGPASSWORD=postgres psql -h 127.0.0.1 -p 54432 -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
---     -c 'begin' -f supabase/migrations/20261212130000_resume_check.sql \
+--     -c 'begin' -f supabase/migrations/20261214140000_resume_check.sql \
 --     -f supabase/tests/resume_check.test.sql -c 'rollback'
 
 do $$

@@ -388,7 +388,7 @@ serve(async (req) => {
     }>
 
     // Closed-job checks (migration 20261130120000); counted whether hide_closed_jobs is on or not.
-    // Free Resume Reality Check funnel (migration 20261212130000).
+    // Free Resume Reality Check funnel (migration 20261214140000).
     const { data: rcData, error: rcError } = await supabaseAdminClient.rpc('resume_check_counts')
     if (rcError) throw new Error(`Failed to load resume_check_counts: ${rcError.message}`)
     const rc = (rcData ?? {}) as Partial<{

@@ -1,6 +1,6 @@
--- Resume advice refunds (20261212120000_resume_advice_refunds.sql). Local stack, rolled back:
+-- Resume advice refunds (20261214130000_resume_advice_refunds.sql). Local stack, rolled back:
 --   PGPASSWORD=postgres psql -h 127.0.0.1 -p 54432 -U postgres -d postgres -v ON_ERROR_STOP=1 -q \
---     -c 'begin' -f supabase/migrations/20261212120000_resume_advice_refunds.sql \
+--     -c 'begin' -f supabase/migrations/20261214130000_resume_advice_refunds.sql \
 --     -f supabase/tests/resume_advice_refunds.test.sql -c 'rollback'
 
 insert into auth.users (id, email, raw_user_meta_data)
