@@ -3,7 +3,8 @@
  * This implementation uses the Mailtrap Email Sending HTTP API.
  *
  * EMAIL_PROVIDER=log (local demos/tests only): never calls Mailtrap; logs the recipient,
- * subject and campaign and reports success with a "log-" message id. Unset or
+ * subject and campaign and reports success with a "log-" message id; with EMAIL_LOG_BODY=1
+ * also the plain-text body and headers (to follow links in a local demo). Unset or
  * "mailtrap": real sends.
  */
 
@@ -53,6 +54,7 @@ export async function sendEmailViaProvider(params: SendEmailParams): Promise<Sen
   if (Deno.env.get('EMAIL_PROVIDER') === 'log') {
     // Full address on purpose: this mode exists to see who would have been emailed.
     console.log('[email-provider:log] not sent', { to: params.to, subject: params.subject, campaign: params.campaign ?? null, category: params.category ?? null, replyTo: params.replyTo ?? null })
+    if (Deno.env.get('EMAIL_LOG_BODY') === '1') console.log('[email-provider:log] body', { headers: params.headers ?? null, text: params.text ?? null })
     return { messageId: `log-${crypto.randomUUID()}`, success: true }
   }
   const apiToken = Deno.env.get('MAILTRAP_API_TOKEN')

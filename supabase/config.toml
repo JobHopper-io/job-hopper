@@ -223,6 +223,12 @@ verify_jwt = false
 [functions.shortlist]
 verify_jwt = false
 
+# Public job alerts opt-in, double opt-in confirm and preferences (/job-alerts). Opt-ins are
+# rate limited per IP and per email; the confirm link carries a random token (stored hashed);
+# preferences use the signed unsubscribe token from the alert email.
+[functions.job-alerts]
+verify_jwt = false
+
 # Invoked by pg_cron monthly; secured with x-cron-secret (CRON_SECRET) or service role bearer.
 [functions.reset-apollo-limits]
 verify_jwt = false

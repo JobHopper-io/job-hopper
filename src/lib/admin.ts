@@ -155,6 +155,21 @@ export interface GrowthDashboardReport {
     /** Profiles first-touched by the shortlist page (utm_campaign reverse_recruiting). */
     signups: number
   }
+  /** Public job alerts (/job-alerts). All-time counts. */
+  jobAlerts: {
+    pending: number
+    active: number
+    unsubscribed: number
+    /** Alert emails sent (one tracked snapshot each). */
+    alertsSent: number
+    jobsSent: number
+    /** Apply clicks from alert emails. */
+    clicks: number
+    /** Profiles linked by address after subscribing, or first-touched by utm_source job_alerts. */
+    signups: number
+    /** Those signups with a completed checkout after subscribing. */
+    paid: number
+  }
   /** Referral program by referrer kind (user links vs ambassadors). Rejected self-referrals are
    * only counted in rejectedSelf. */
   referrals: {
