@@ -11,10 +11,16 @@ const LLM_JSON = JSON.stringify({
   suggested_disposition: 'follow_up', confidence: 0.8,
 })
 
-function harness(over: Partial<AdminCallsDeps> = {}) {
+const DRAFT_TEXT = 'Hi Maria,\n\nThanks for the call today. As agreed, we will send you tips for junior frontend searches.\n\nThe Job-Hopper team'
+const DRAFT = '33333333-3333-4333-8333-333333333333'
+
+type DraftRow = { id: string; callId: string; subject: string; body: string; status: string; usedFallback: boolean }
+
+function harness(over: Partial<AdminCallsDeps> = {}, draftReply: string = DRAFT_TEXT) {
   const log = {
     created: [] as unknown[], notes: [] as [string, string, string][], extractions: [] as [string, CallExtraction][],
     assigned: [] as [string, SubjectRef][], dispositions: [] as [string, string][],
+    drafts: [] as DraftRow[], sent: [] as [string, string, string][],
   }
   const deps: AdminCallsDeps = {
     getCallerUserId: () => Promise.resolve('u1'),
@@ -29,8 +35,34 @@ function harness(over: Partial<AdminCallsDeps> = {}) {
     listCalls: (view) => Promise.resolve([{ view }]),
     assignSubject: (id, s) => (log.assigned.push([id, s]), Promise.resolve(true)),
     setDisposition: (id, d) => (log.dispositions.push([id, d]), Promise.resolve(true)),
-    chat: () => Promise.resolve({ ok: true, content: LLM_JSON }),
+    followUpRecipient: (id) => Promise.resolve(id === CALL ? { email: 'maria@example.com', firstName: 'Maria', audience: 'b2c' as const } : null),
+    saveFollowUpDraft: (callId, d) => {
+      if (log.drafts.some((r) => r.callId === callId && ['sending', 'sent'].includes(r.status))) return Promise.resolve(null)
+      log.drafts = log.drafts.filter((r) => r.callId !== callId)
+      log.drafts.push({ id: DRAFT, callId, subject: d.subject, body: d.body, status: 'pending_approval', usedFallback: d.usedFallback })
+      return Promise.resolve({ id: DRAFT })
+    },
+    listFollowUpDrafts: () => Promise.resolve(log.drafts.filter((r) => ['pending_approval', 'send_failed'].includes(r.status))),
+    claimFollowUpDraft: (id, _by, subject, body) => {
+      const r = log.drafts.find((d) => d.id === id && ['pending_approval', 'send_failed'].includes(d.status))
+      if (!r) return Promise.resolve(null)
+      Object.assign(r, { status: 'sending', subject, body })
+      return Promise.resolve({ callId: r.callId })
+    },
+    sendFollowUp: (callId, subject, body) => (log.sent.push([callId, subject, body]), Promise.resolve({ success: true, emailEventId: 'ev1' })),
+    finishFollowUpDraft: (id, r) => {
+      const d = log.drafts.find((x) => x.id === id)!
+      d.status = r.sent ? 'sent' : 'send_failed'
+      return Promise.resolve()
+    },
+    discardFollowUpDraft: (id) => {
+      const d = log.drafts.find((x) => x.id === id && ['pending_approval', 'send_failed'].includes(x.status))
+      if (d) d.status = 'discarded'
+      return Promise.resolve(!!d)
+    },
+    chat: (messages) => Promise.resolve({ ok: true, content: messages[0].content.includes('follow-up email after a phone call') ? draftReply : LLM_JSON }),
     model: 'lite',
+    siteUrl: 'https://job-hopper.io',
     now: () => new Date('2026-12-15T12:00:00Z'),
     ...over,
   }
@@ -100,4 +132,89 @@ Deno.test('triage list, assign, disposition, search', async () => {
   assertEquals(await (await h.call({ action: 'search', query: 'a' })).json(), { subjects: [] })
   assert((await (await h.call({ action: 'search', query: 'Maria' })).json()).subjects.length === 1)
   assertEquals([h.log.assigned.length, h.log.dispositions], [1, [[CALL, 'not_interested']]])
+})
+
+// --- follow-up drafts ---
+
+Deno.test('follow-up: extraction stores a pending_approval draft and sends nothing', async () => {
+  const h = harness()
+  const body = await (await h.call({ action: 'log', subject: { kind: 'prospect', id: PROSPECT }, notes: NOTES })).json()
+  assertEquals(body.followUp, { id: DRAFT, subject: 'Following up on our call', body: DRAFT_TEXT, usedFallback: false, status: 'pending_approval' })
+  assertEquals(h.log.drafts.map((d) => d.status), ['pending_approval'])
+  assertEquals(h.log.sent, [])
+  // re-extracting replaces the unsent draft; still nothing sent
+  await h.call({ action: 'extract', callId: CALL, notes: NOTES })
+  assertEquals([h.log.drafts.length, h.log.sent.length], [1, 0])
+  // nothing else in the API sends: list, disposition and discard never call sendFollowUp
+  await h.call({ action: 'followups' })
+  await h.call({ action: 'disposition', callId: CALL, disposition: 'interested' })
+  assertEquals((await h.call({ action: 'discard_followup', draftId: DRAFT })).status, 200)
+  assertEquals(h.log.sent, [])
+  assertEquals((await h.call({ action: 'approve_followup', draftId: DRAFT, subject: 'Hi', body: 'Thanks' })).status, 409, 'discarded draft cannot be sent')
+  assertEquals(h.log.sent, [])
+})
+
+Deno.test('follow-up: a draft that breaks a rule is replaced by the safe fallback', async () => {
+  for (const bad of ['Premium is $29/month, 20% off this week.', 'We found 12 new jobs for you!', 'Good news: we will sponsor your visa.']) {
+    const h = harness({}, bad)
+    const body = await (await h.call({ action: 'log', subject: { kind: 'prospect', id: PROSPECT }, notes: NOTES })).json()
+    assertEquals(body.followUp.usedFallback, true, bad)
+    assert(body.followUp.body.startsWith('Hi Maria,') && !body.followUp.body.includes('$'), bad)
+  }
+})
+
+Deno.test('follow-up: none after not_interested / do_not_call / wrong_number, or without an email', async () => {
+  for (const d of ['not_interested', 'do_not_call', 'wrong_number']) {
+    const h = harness({ chat: (m) => Promise.resolve({ ok: true, content: m[0].content.includes('follow-up email') ? DRAFT_TEXT : JSON.stringify({ goals: [], suggested_disposition: d }) }) })
+    const body = await (await h.call({ action: 'log', subject: { kind: 'prospect', id: PROSPECT }, notes: NOTES })).json()
+    assertEquals([body.followUp, h.log.drafts.length], [null, 0], d)
+  }
+  const h = harness({ followUpRecipient: () => Promise.resolve(null) })
+  const body = await (await h.call({ action: 'log', subject: { kind: 'prospect', id: PROSPECT }, notes: NOTES })).json()
+  assertEquals([body.followUp, h.log.drafts.length], [null, 0])
+})
+
+Deno.test('follow-up: drafting failure never fails the extraction', async () => {
+  const h = harness({ saveFollowUpDraft: () => Promise.reject(new Error('db down')) })
+  const res = await h.call({ action: 'log', subject: { kind: 'prospect', id: PROSPECT }, notes: NOTES })
+  assertEquals(res.status, 200)
+  assertEquals((await res.json()).followUp, null)
+})
+
+Deno.test('follow-up: approve sends the edited text once; a second approve is refused', async () => {
+  const h = harness()
+  await h.call({ action: 'log', subject: { kind: 'prospect', id: PROSPECT }, notes: NOTES })
+  const edited = { action: 'approve_followup', draftId: DRAFT, subject: 'Thanks for the call', body: 'Hi Maria, edited by the rep.' }
+  const res = await h.call(edited)
+  assertEquals(res.status, 200)
+  assertEquals(h.log.sent, [[CALL, 'Thanks for the call', 'Hi Maria, edited by the rep.']])
+  assertEquals(h.log.drafts[0].status, 'sent')
+  assertEquals((await h.call(edited)).status, 409)
+  assertEquals(h.log.sent.length, 1)
+})
+
+Deno.test('follow-up: edited text is re-checked; rule-breaking edits are refused before sending', async () => {
+  const h = harness()
+  await h.call({ action: 'log', subject: { kind: 'prospect', id: PROSPECT }, notes: NOTES })
+  for (const body of ['Plans start at $19 per month.', 'We matched 5 jobs for you.', 'We guarantee sponsorship.', '']) {
+    assertEquals((await h.call({ action: 'approve_followup', draftId: DRAFT, subject: 'Hi', body })).status, 422, body)
+  }
+  assertEquals((await h.call({ action: 'approve_followup', draftId: DRAFT, subject: 'Our $10 offer', body: 'Hi' })).status, 422)
+  assertEquals([h.log.sent.length, h.log.drafts[0].status], [0, 'pending_approval'])
+})
+
+Deno.test('follow-up: a failed send is kept as send_failed and can be approved again', async () => {
+  let fail = true
+  const h = harness({
+    sendFollowUp: () => Promise.resolve(fail ? { success: false, emailEventId: null, error: 'Recipient is suppressed' } : { success: true, emailEventId: 'ev2' }),
+  })
+  await h.call({ action: 'log', subject: { kind: 'prospect', id: PROSPECT }, notes: NOTES })
+  const approve = { action: 'approve_followup', draftId: DRAFT, subject: 'Hi', body: 'Thanks for the call.' }
+  const res = await h.call(approve)
+  assertEquals(res.status, 502)
+  assert((await res.json()).error.includes('suppressed'))
+  assertEquals(h.log.drafts[0].status, 'send_failed')
+  fail = false
+  assertEquals((await h.call(approve)).status, 200)
+  assertEquals(h.log.drafts[0].status, 'sent')
 })

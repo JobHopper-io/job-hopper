@@ -132,6 +132,50 @@
           </div>
           <p class="text-xs text-neutral-muted mt-2">"Not interested" and "Do not call" stop all future calls to this person.</p>
         </div>
+        <p v-if="result.followUp" class="text-sm text-neutral-body">
+          A follow-up email was drafted. It is not sent: review it under "Follow-up emails" below.
+        </p>
+      </div>
+    </section>
+
+    <!-- Post-call follow-up drafts: sent only when a rep approves -->
+    <section class="rounded-2xl border border-neutral-border bg-white/60 shadow-sm px-6 py-6">
+      <h2 class="text-lg font-heading font-semibold text-brand-charcoal mb-1">Follow-up emails</h2>
+      <p class="text-sm text-neutral-body mb-4">
+        Drafted after each extraction. Nothing is sent until you approve it. Edit freely; the email still can't contain
+        prices, specific jobs or sponsorship promises, and it goes out with the unsubscribe link and postal address.
+        Unsubscribed addresses are never emailed.
+      </p>
+      <p v-if="followUpError" class="text-sm text-red-700 mb-3" role="alert">{{ followUpError }}</p>
+      <p v-if="!followUps.length" class="text-sm text-neutral-muted">No drafts waiting.</p>
+      <div v-for="d in followUps" :key="d.id" class="border-t border-neutral-border py-4 space-y-2">
+        <p class="text-xs text-neutral-muted">
+          To {{ d.to_masked ?? 'unknown' }} · drafted {{ formatDate(d.created_at) }}
+          <span v-if="d.used_fallback"> · standard text (the suggested draft broke a rule)</span>
+          <span v-if="d.status === 'send_failed'" class="text-red-700"> · last send failed: {{ d.last_error }}</span>
+        </p>
+        <label class="block text-sm">
+          <span class="sr-only">Subject</span>
+          <input v-model="edits[d.id].subject" type="text" maxlength="200" class="w-full rounded-lg border border-neutral-border px-3 py-2 text-sm">
+        </label>
+        <label class="block text-sm">
+          <span class="sr-only">Email text</span>
+          <textarea v-model="edits[d.id].body" rows="7" maxlength="5000" class="w-full rounded-lg border border-neutral-border px-3 py-2 text-sm" />
+        </label>
+        <div class="flex gap-3">
+          <button
+            type="button"
+            class="rounded-lg bg-brand-primary text-white px-4 py-2 text-sm disabled:opacity-50"
+            :disabled="busyDraft === d.id"
+            @click="approveFollowUp(d.id)"
+          >
+            <font-awesome-icon v-if="busyDraft === d.id" icon="spinner" spin class="mr-1" />
+            Approve and send
+          </button>
+          <button type="button" class="text-sm text-neutral-muted hover:underline" :disabled="busyDraft === d.id" @click="discardFollowUp(d.id)">
+            Discard
+          </button>
+        </div>
       </div>
     </section>
 
@@ -233,6 +277,7 @@ import {
   CALL_DISPOSITIONS,
   type CallDisposition,
   type CallExtractionResult,
+  type CallFollowUpDraft,
   type CallNotesKind,
   type CallSubjectKind,
   type CallSubjectOption,
@@ -249,7 +294,11 @@ const targetCall = ref<AdminCallRow | null>(null)
 const retryCallId = ref<string | null>(null)
 const submitting = ref(false)
 const formError = ref<string | null>(null)
-const result = ref<{ callId: string; extraction: CallExtractionResult } | null>(null)
+const result = ref<{ callId: string; extraction: CallExtractionResult; followUp: { id: string } | null } | null>(null)
+const followUps = ref<CallFollowUpDraft[]>([])
+const edits = ref<Record<string, { subject: string; body: string }>>({})
+const followUpError = ref<string | null>(null)
+const busyDraft = ref<string | null>(null)
 const savedDisposition = ref<CallDisposition | null>(null)
 
 const triage = ref<AdminCallRow[]>([])
@@ -267,6 +316,7 @@ const resultLists = computed(() => {
   return [
     { label: 'Goals', items: e.goals },
     { label: 'Needs', items: e.needs },
+    { label: 'Preferences', items: e.preferences },
     { label: 'Objections', items: e.objections.map((o) => `${o.category.replace(/_/g, ' ')}: "${o.quote}"`) },
     { label: 'Next steps', items: e.nextSteps },
     {
@@ -362,10 +412,31 @@ async function assign(callId: string, s: CallSubjectOption) {
 }
 
 async function loadLists() {
-  const [t, r] = await Promise.all([adminCallsAPI.list('triage'), adminCallsAPI.list('recent')])
+  const [t, r, f] = await Promise.all([adminCallsAPI.list('triage'), adminCallsAPI.list('recent'), adminCallsAPI.followUps()])
   listError.value = t.error?.message ?? r.error?.message ?? null
   triage.value = t.data?.calls ?? []
   recent.value = r.data?.calls ?? []
+  if (f.error) followUpError.value = f.error.message
+  followUps.value = f.data?.drafts ?? []
+  // Keep the rep's unsaved edits; start new drafts from their stored text.
+  edits.value = Object.fromEntries(followUps.value.map((d) => [d.id, edits.value[d.id] ?? { subject: d.subject, body: d.body }]))
+}
+
+async function approveFollowUp(id: string) {
+  busyDraft.value = id
+  followUpError.value = null
+  const { error } = await adminCallsAPI.approveFollowUp(id, edits.value[id].subject, edits.value[id].body)
+  busyDraft.value = null
+  if (error) followUpError.value = error.message
+  await loadLists()
+}
+
+async function discardFollowUp(id: string) {
+  busyDraft.value = id
+  const { error } = await adminCallsAPI.discardFollowUp(id)
+  busyDraft.value = null
+  if (error) followUpError.value = error.message
+  await loadLists()
 }
 
 const KIND_LABELS: Record<CallSubjectKind, string> = { prospect: 'Prospect', institutional_lead: 'Organization', profile: 'User' }
@@ -382,6 +453,7 @@ const dispositionLabel = (d: CallDisposition | null) => (d ? DISPOSITION_LABELS[
 
 function consentLabel(c: AdminCallRow): string {
   if (c.source === 'manual') return 'Notes pasted'
+  if (c.source === 'queue' && c.status === 'scheduled') return 'Started from the queue'
   if (!c.has_recording) return 'Not recorded'
   if (c.transcript_status === 'manual_notes') return 'Recorded · notes added'
   return c.recording_consent ? 'Recorded with announcement' : 'Recorded, no announcement (not processed)'

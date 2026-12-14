@@ -11,6 +11,13 @@
  *   list        { view: 'recent' | 'triage' }               -> { calls }
  *   assign      { callId, subject }                         -> { ok }   (triage)
  *   disposition { callId, disposition }                     -> { ok }
+ *   followups   {}                                          -> { drafts } (awaiting approval or failed)
+ *   approve_followup { draftId, subject, body }             -> { ok, emailEventId }
+ *                 the rep's edited text; re-checked against the draft rules, then sent
+ *   discard_followup { draftId }                            -> { ok }
+ *
+ * log and extract also draft a follow-up email (call-followup.ts) and return it as
+ * followUp: stored pending_approval, never sent until approve_followup.
  *
  * Admin-gated like the other admin functions. If the LLM fails after the call and notes are
  * saved, the response is 502 with the callId so the rep can retry with 'extract'.
@@ -25,6 +32,7 @@ import {
   MAX_NOTES_CHARS,
   type NotesKind,
 } from './call-extraction.ts'
+import { checkEditedFollowUp, draftFollowUp, type FollowUpDraft, type FollowUpRecipient, wantsFollowUp } from './call-followup.ts'
 
 export type SubjectKind = 'prospect' | 'institutional_lead' | 'profile'
 export interface SubjectRef { kind: SubjectKind; id: string }
@@ -57,8 +65,20 @@ export interface AdminCallsDeps {
   listCalls: (view: 'recent' | 'triage') => Promise<unknown[]>
   assignSubject: (callId: string, subject: SubjectRef) => Promise<boolean>
   setDisposition: (callId: string, disposition: Disposition) => Promise<boolean>
+  /** Who a follow-up would go to; null when the call has no subject or the subject no email. */
+  followUpRecipient: (callId: string) => Promise<FollowUpRecipient | null>
+  /** Stores the draft as pending_approval (replacing an unsent one); null if one was already sent. */
+  saveFollowUpDraft: (callId: string, draft: FollowUpDraft) => Promise<{ id: string } | null>
+  listFollowUpDrafts: () => Promise<unknown[]>
+  /** Atomically pending_approval|send_failed -> sending with the rep's text; null if not claimable. */
+  claimFollowUpDraft: (draftId: string, approvedBy: string | null, subject: string, body: string) => Promise<{ callId: string } | null>
+  /** Sends through sendEmail (marketing: suppression, unsubscribe, postal address). */
+  sendFollowUp: (callId: string, subject: string, body: string) => Promise<{ success: boolean; emailEventId: string | null; error?: string }>
+  finishFollowUpDraft: (draftId: string, result: { sent: boolean; emailEventId: string | null; error: string | null }) => Promise<void>
+  discardFollowUpDraft: (draftId: string) => Promise<boolean>
   chat: ChatFn
   model: string
+  siteUrl: string
   now?: () => Date
 }
 
@@ -97,7 +117,22 @@ export function createAdminCallsHandler(deps: AdminCallsDeps) {
     const result = await extractCall({ notes, audience, kind }, { chat: deps.chat, model: deps.model })
     if (!result.ok) return json({ error: `Extraction failed: ${result.error}. The notes are saved; try again.`, callId }, 502)
     await deps.saveExtraction(callId, result.extraction, kind, deps.model)
-    return json({ callId, extraction: result.extraction }, 200)
+    return json({ callId, extraction: result.extraction, followUp: await maybeDraftFollowUp(callId, result.extraction) }, 200)
+  }
+
+  /** Drafting never fails the extraction: on any error there's just no draft. */
+  async function maybeDraftFollowUp(callId: string, extraction: CallExtraction) {
+    try {
+      if (!wantsFollowUp(extraction)) return null
+      const recipient = await deps.followUpRecipient(callId)
+      if (!recipient) return null
+      const draft = await draftFollowUp(extraction, recipient, { chat: deps.chat, model: deps.model, siteUrl: deps.siteUrl })
+      const saved = await deps.saveFollowUpDraft(callId, draft)
+      return saved ? { id: saved.id, subject: draft.subject, body: draft.body, usedFallback: draft.usedFallback, status: 'pending_approval' } : null
+    } catch (err) {
+      console.error('admin-calls: follow-up draft failed', err)
+      return null
+    }
   }
 
   return async (req: Request): Promise<Response> => {
@@ -177,6 +212,31 @@ export function createAdminCallsHandler(deps: AdminCallsDeps) {
             : null
           if (!callId || !disposition) return json({ error: 'Invalid callId or disposition' }, 400)
           return (await deps.setDisposition(callId, disposition)) ? json({ ok: true }, 200) : json({ error: 'Call not found' }, 404)
+        }
+        case 'followups':
+          return json({ drafts: await deps.listFollowUpDrafts() }, 200)
+        case 'approve_followup': {
+          const draftId = typeof body.draftId === 'string' && UUID_RE.test(body.draftId) ? body.draftId : null
+          if (!draftId) return json({ error: 'Invalid draftId' }, 400)
+          const edited = checkEditedFollowUp(body.subject, body.body)
+          if (typeof edited === 'string') return json({ error: edited }, 422)
+          const claimed = await deps.claimFollowUpDraft(draftId, await deps.getProfileId(userId), edited.subject, edited.body)
+          if (!claimed) return json({ error: 'Draft not found, already sent, or being sent.' }, 409)
+          let sent: { success: boolean; emailEventId: string | null; error?: string }
+          try {
+            sent = await deps.sendFollowUp(claimed.callId, edited.subject, edited.body)
+          } catch (err) {
+            sent = { success: false, emailEventId: null, error: err instanceof Error ? err.message : String(err) }
+          }
+          await deps.finishFollowUpDraft(draftId, { sent: sent.success, emailEventId: sent.emailEventId, error: sent.success ? null : sent.error ?? 'send failed' })
+          return sent.success
+            ? json({ ok: true, emailEventId: sent.emailEventId }, 200)
+            : json({ error: `Not sent: ${sent.error ?? 'send failed'}. The draft is kept; you can approve it again.` }, 502)
+        }
+        case 'discard_followup': {
+          const draftId = typeof body.draftId === 'string' && UUID_RE.test(body.draftId) ? body.draftId : null
+          if (!draftId) return json({ error: 'Invalid draftId' }, 400)
+          return (await deps.discardFollowUpDraft(draftId)) ? json({ ok: true }, 200) : json({ error: 'Draft not found or already sent' }, 404)
         }
         default:
           return json({ error: 'Unrecognized action' }, 400)
