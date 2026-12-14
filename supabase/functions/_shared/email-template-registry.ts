@@ -2,7 +2,7 @@
  * Every marketing and outreach email template, plus the bulk-license proposal documents and the call scripts, in one list: recovery (2 stages per B2C
  * segment), institutional outreach (4 stages per lead category) and job-seeker outreach
  * (4 stages per campaign in campaigns.ts, one template per A/B variant, locked campaigns
- * included so their copy can be reviewed) and the /job-alerts email. Transactional templates (receipts, match digests,
+ * included so their copy can be reviewed), the /job-alerts email and the 7-day job search challenge (not sent yet). Transactional templates (receipts, match digests,
  * confirmations) are not here and are
  * never gated.
  *
@@ -34,12 +34,14 @@ import { PROPOSAL_CATEGORIES, type ProposalCategory, type ProposalLead, proposal
 import { AUDIENCE_LABELS, CALL_SCRIPT_AUDIENCES, callScriptKey, callScriptSource, renderCallScript, SAMPLE_SCRIPT_CONTEXT } from './call-scripts.ts'
 import type { ScriptAudience } from './call-queue.ts'
 import { alertTemplateSource, JOB_ALERT_TEMPLATE_KEY, renderAlertEmail } from './job-alerts.ts'
+import { CHALLENGE_DAYS, CHALLENGE_SEQUENCE, challengeTemplateKey, challengeTemplateSource, renderChallengeDay } from './job-search-challenge.ts'
 import { RECOVERY_SEGMENT_PRIORITY, type RecoveryCandidate, type RevenueRecoverySegmentKey, SEGMENT_LABELS } from './revenue-recovery-segments.ts'
 
 /** proposal: a downloadable bulk-license document, not an email; no footer, and its pricing
  * placeholders are left for management to fill in. call_script: what a rep says on a call
- * (call-scripts.ts), shown in /admin/call-queue. job_alert: the /job-alerts digest. All gated the same way. */
-export type TemplateKind = 'recovery' | 'outreach' | 'proposal' | 'call_script' | 'job_alert'
+ * (call-scripts.ts), shown in /admin/call-queue. job_alert: the /job-alerts digest. challenge: the 7-day
+ * job search challenge (not sent yet). All gated the same way. */
+export type TemplateKind = 'recovery' | 'outreach' | 'proposal' | 'call_script' | 'job_alert' | 'challenge'
 
 export interface RenderedPreview {
   subject: string
@@ -231,6 +233,27 @@ const jobAlertEntry: RegisteredTemplate = {
     }),
 }
 
+/** 7-day job search challenge (growth day 10): registered for review, not sent anywhere yet. */
+function challengeEntry(day: number): RegisteredTemplate {
+  return {
+    key: challengeTemplateKey(day),
+    sequence: CHALLENGE_SEQUENCE,
+    sequenceLabel: '7-day job search challenge (not sent yet)',
+    stage: day,
+    kind: 'challenge',
+    variant: null,
+    locked: false,
+    source: () => challengeTemplateSource(day),
+    render: () =>
+      renderChallengeDay(day, {
+        firstName: 'Maria',
+        ctaUrl: `${SITE}/register?utm_source=job_search_challenge&utm_campaign=challenge_7day`,
+        unsubscribeUrl: SAMPLE_FOOTER.unsubscribeUrl,
+        postalAddress: SAMPLE_POSTAL,
+      }),
+  }
+}
+
 const STAGES = Array.from({ length: OUTREACH_STAGES }, (_, i) => i + 1)
 
 export const TEMPLATE_REGISTRY: readonly RegisteredTemplate[] = [
@@ -240,6 +263,7 @@ export const TEMPLATE_REGISTRY: readonly RegisteredTemplate[] = [
   ...PROPOSAL_CATEGORIES.map(proposalEntry),
   ...CALL_SCRIPT_AUDIENCES.map(callScriptEntry),
   jobAlertEntry,
+  ...CHALLENGE_DAYS.map((_, i) => challengeEntry(i + 1)),
 ]
 
 export const templateByKey = (key: string) => TEMPLATE_REGISTRY.find((t) => t.key === key) ?? null

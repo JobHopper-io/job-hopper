@@ -170,6 +170,19 @@ export interface GrowthDashboardReport {
     /** Those signups with a completed checkout after subscribing. */
     paid: number
   }
+  /** Free tools (/interview-check, /job-search-check, /jd-decoder). All-time counts per tool. */
+  freeTools: {
+    tool: 'interview_check' | 'health_check' | 'jd_decoder'
+    started: number
+    completed: number
+    /** Distinct emails that unlocked a full result. */
+    emails: number
+    marketingOptIns: number
+    /** utm_source = the tool, or the same email as an unlocked run. */
+    signups: number
+    /** Those signups with an active subscription now. */
+    paid: number
+  }[]
   /** Referral program by referrer kind (user links vs ambassadors). Rejected self-referrals are
    * only counted in rejectedSelf. */
   referrals: {

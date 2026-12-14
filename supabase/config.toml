@@ -229,6 +229,12 @@ verify_jwt = false
 [functions.job-alerts]
 verify_jwt = false
 
+# Public free tools (/interview-check, /job-search-check, /jd-decoder). Starts are rate
+# limited per hashed IP and tool, full results per email; nothing user-specific is returned
+# without the run id.
+[functions.free-tools]
+verify_jwt = false
+
 # Invoked by pg_cron monthly; secured with x-cron-secret (CRON_SECRET) or service role bearer.
 [functions.reset-apollo-limits]
 verify_jwt = false

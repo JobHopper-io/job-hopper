@@ -21,7 +21,7 @@ export interface EmailTemplateRow {
   sequence: string
   sequenceLabel: string
   stage: number
-  kind: 'recovery' | 'outreach' | 'proposal' | 'call_script' | 'job_alert'
+  kind: 'recovery' | 'outreach' | 'proposal' | 'call_script' | 'job_alert' | 'challenge'
   /** A/B variant ('a' | 'b') of a campaign template; null when the template has none. */
   variant: string | null
   /** Part of a locked campaign: approvable, but nobody is enrolled in it yet. */
