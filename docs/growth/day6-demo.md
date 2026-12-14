@@ -139,7 +139,7 @@ All names, numbers and organizations are fictional. These are the final v2 resul
 
 **Review:** Fixed. "Relocate to Dallas" moved from goals to preferences, next to Austin. Timing is empty, which is correct because he gave no timeline of his own. The goal now reads "get interviews", which the notes support ("if it gets him interviews"). Both objections are quoted verbatim.
 
-**Draft review:** It repeats the rep's own promise of "five junior frontend matches". That is in the notes, but it's the kind of line the rules discourage. The guard only catches digits ("5 matches"), not number words, so the rep has to catch it.
+**Draft review:** It repeats the rep's own promise of "five junior frontend matches". That is in the notes, but it's the kind of line the rules discourage. The guard missed it in this run because it only knew digits ("5 matches"). It now also catches number words and up to two describing words in between, so this draft would fall back to the safe text.
 
 ## HR contact at a company with layoffs
 
@@ -261,7 +261,7 @@ All names, numbers and organizations are fictional. These are the final v2 resul
 **Still weak:**
 - **Timing:** Elena's "fall" (an RFP consequence) gets through even though the prompt names that case. Treat timing as a hint, not a fact.
 - **Category drift:** run to run, the same quote can land in a neighbouring category (Priya's data concern: job_quality_freshness, then unclear_value). Each quote is always verbatim.
-- **Follow-up drafts** stay close to the notes but can restate a want as a commitment (Dana's Spanish support) or blur "or" into "and" (Priya). The rule guard catches prices, digit-counted jobs and sponsorship promises, not these. That's why nothing is sent without a rep's approval.
+- **Follow-up drafts** stay close to the notes but can restate a want as a commitment (Dana's Spanish support) or blur "or" into "and" (Priya). The rule guard catches prices, counted jobs or matches (in digits or words) and sponsorship promises, not these. That's why nothing is sent without a rep's approval.
 
 ## Priority call queue (`/admin/call-queue`)
 

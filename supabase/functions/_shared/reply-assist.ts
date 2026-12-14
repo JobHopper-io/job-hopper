@@ -123,6 +123,18 @@ Hard rules:
 Answer with the reply text only.`
 }
 
+// Numbers written as words: one to twenty (plus compounds like twenty-five), a/N hundred or
+// thousand, and "a dozen" / "dozens of" / "hundreds of" / "thousands of".
+const NUM_WORD = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|a\\s+hundred|a\\s+thousand|hundred|thousand)(?:-[a-z]+)?'
+const WORD_NUMBER = `(?:a\\s+dozen|dozens\\s+of|hundreds\\s+of|thousands\\s+of|${NUM_WORD}(?:\\s+(?:and\\s+)?${NUM_WORD})*)`
+const WORD_PRICE = new RegExp(
+  `\\b${WORD_NUMBER}\\s+(?:dollars?|bucks|euros?|pounds?|usd|eur|gbp|per\\s?cent\\s+(?:off|discount)|percent\\s+(?:off|discount)|(?:a|per)\\s+(?:month|year|seat))\\b`,
+  'i',
+)
+// Up to two describing words may sit between the count and the noun ("five junior frontend
+// matches", "12 remote data roles"), but not "of/the/your..." ("one of your matches" is fine).
+const DESCRIBERS = '(?:\\s+(?!(?:of|the|your|our|my|their|his|her|these|those)\\b)[a-z][a-z-]*){0,2}'
+const WORD_JOBS = new RegExp(`\\b(?:${WORD_NUMBER}|\\d+)${DESCRIBERS}\\s+(?:jobs?|roles?|positions?|openings?|matches)\\b`, 'i')
 const PRICE = /([$€£]\s?\d)|(\b\d+([.,]\d+)?\s?(usd|dollars?|eur|gbp|\/\s?(mo|month|yr|year)|per\s(month|year|seat)|a\s(month|year)))\b|\b\d{1,3}\s?%\s?(off|discount)/i
 const INVENTED_JOBS = /\b(we|i)\s+(have|found|located|matched|lined up)\s+(\d+|a|an|several|some|a few)\s+(new\s+)?(open\s+)?(jobs?|roles?|positions?|openings?|matches)\b|\b\d+\s+(new\s+)?(jobs?|roles?|openings?|positions?|matches)\b|\b(is|are)\s+(hiring|recruiting)\b/i
 const SPONSORSHIP = /\b(will|can|guarantee[sd]?|definitely)\s+(sponsor|provide sponsorship)|\bsponsors?\s+(your\s+)?visa|\bvisa\s+sponsorship\s+(is\s+)?(guaranteed|available|assured)/i
@@ -132,8 +144,8 @@ export type DraftProblem = 'price' | 'invented_jobs' | 'sponsorship' | 'empty'
 export function draftProblems(draft: string): DraftProblem[] {
   const problems: DraftProblem[] = []
   if (!draft.trim()) problems.push('empty')
-  if (PRICE.test(draft)) problems.push('price')
-  if (INVENTED_JOBS.test(draft)) problems.push('invented_jobs')
+  if (PRICE.test(draft) || WORD_PRICE.test(draft)) problems.push('price')
+  if (INVENTED_JOBS.test(draft) || WORD_JOBS.test(draft)) problems.push('invented_jobs')
   if (SPONSORSHIP.test(draft)) problems.push('sponsorship')
   return problems
 }
