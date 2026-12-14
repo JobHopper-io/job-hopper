@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.57.4'
 import { sendEmail } from '../_shared/email.ts'
 import { purgeExpiredResumeCheckFiles } from '../_shared/resume-check.ts'
+import { chainsToReseed, RECURRING_CHAINS } from '../_shared/recurring-chains.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -19,9 +20,6 @@ const ERROR_MESSAGE_MAX_LENGTH = 1000
 // Keep comfortably above a legitimate LLM round-trip so a live row is never swept.
 const RESUME_STALE_MINUTES = 10
 
-// Self-rescheduling chains that must always have a pending or running row. If one is
-// missing the chain died silently (the 2026-07 six-day outage); re-seed it and alert.
-const RECURRING_CHAINS = ['daily-job-matching', 'reconcile-subscriptions', 'recovery-sequences', 'outreach-sequences', 'check-job-vacancies', 'ringcentral-sync', 'job-alerts-send']
 
 function isAuthorized(req: Request): boolean {
   const cronSecret = Deno.env.get('CRON_SECRET')
@@ -325,14 +323,14 @@ serve(async (req) => {
   const { data: liveChainRows, error: chainError } = await supabase
     .from('scheduled_jobs')
     .select('function_name')
-    .in('function_name', RECURRING_CHAINS)
+    .in('function_name', [...RECURRING_CHAINS])
     .in('status', ['pending', 'running'])
 
   if (chainError) {
     console.error('watchdog: failed to read recurring chains', { error: chainError.message })
   } else {
-    const live = new Set((liveChainRows ?? []).map((r) => r.function_name))
-    for (const fn of RECURRING_CHAINS.filter((f) => !live.has(f))) {
+    // A pending row counts whatever its run_at (ringcentral-sync's is days ahead).
+    for (const fn of chainsToReseed(liveChainRows ?? [])) {
       const { error } = await supabase
         .from('scheduled_jobs')
         .insert({ function_name: fn, payload: {}, run_at: new Date().toISOString() })

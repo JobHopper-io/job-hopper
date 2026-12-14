@@ -115,9 +115,16 @@ export function nextOutboundAnnouncementSince(settings: RecordingSettings, previ
   return previous ?? now
 }
 
-export const SYNC_OVERLAP_MS = 2 * 3_600_000
+/** Each run re-reads the last day before its saved position, so calls that RingCentral
+ * finalizes late are picked up; upserts are idempotent on ringcentral_call_id. */
+export const SYNC_OVERLAP_MS = 86_400_000
 export const FIRST_SYNC_LOOKBACK_MS = 7 * 86_400_000
-const MAX_PAGES = 20
+/** The call log is in RingCentral's Heavy rate-limit group (10 requests a minute), so
+ * read big pages: a 3-day window is normally one request. */
+export const CALL_LOG_PAGE_SIZE = 1000
+// ponytail: hard ceiling of 100k calls per window; above it the run fails without saving
+// its position, so nothing is skipped. Split the window if the company ever gets near it.
+const MAX_PAGES = 100
 
 export function syncWindow(syncedThrough: Date | null, now: Date): { from: Date; to: Date } {
   const start = syncedThrough ? syncedThrough.getTime() - SYNC_OVERLAP_MS : now.getTime() - FIRST_SYNC_LOOKBACK_MS
@@ -167,7 +174,7 @@ export async function fetchCompanyCallLog(
   const out: RcCallLogRecord[] = []
   for (let page = 1; page <= MAX_PAGES; page++) {
     const qs = new URLSearchParams({
-      view: 'Simple', type: 'Voice', perPage: '250', page: String(page),
+      view: 'Simple', type: 'Voice', perPage: String(CALL_LOG_PAGE_SIZE), page: String(page),
       dateFrom: window.from.toISOString(), dateTo: window.to.toISOString(),
     })
     const body = await rcGet<{ records?: RcCallLogRecord[]; navigation?: { nextPage?: unknown } }>(

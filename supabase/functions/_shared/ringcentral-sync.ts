@@ -32,6 +32,21 @@ type Db = SupabaseClient
 
 const BATCH = 200
 
+/** growth_settings.ringcentral_sync_interval_hours: hours between scheduled runs. */
+export const DEFAULT_SYNC_INTERVAL_HOURS = 72
+export const MIN_SYNC_INTERVAL_HOURS = 1
+export const MAX_SYNC_INTERVAL_HOURS = 720
+
+/** The configured interval; the default if the setting can't be read or is out of range. */
+export async function syncIntervalHours(db: Db): Promise<number> {
+  const { data, error } = await db.from('growth_settings').select('ringcentral_sync_interval_hours').eq('id', 1).maybeSingle()
+  const h = Number((data as { ringcentral_sync_interval_hours?: unknown } | null)?.ringcentral_sync_interval_hours)
+  if (error || !Number.isInteger(h) || h < MIN_SYNC_INTERVAL_HOURS || h > MAX_SYNC_INTERVAL_HOURS) return DEFAULT_SYNC_INTERVAL_HOURS
+  return h
+}
+
+export const nextSyncRunAt = (intervalHours: number, now: Date) => new Date(now.getTime() + intervalHours * 3_600_000)
+
 export async function runRingCentralSync(
   db: Db,
   env: { get(name: string): string | undefined },

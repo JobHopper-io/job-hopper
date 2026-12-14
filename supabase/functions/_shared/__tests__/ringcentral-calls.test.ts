@@ -1,5 +1,6 @@
 import { assertEquals, assertRejects } from 'https://deno.land/std@0.224.0/assert/mod.ts'
 import {
+  CALL_LOG_PAGE_SIZE,
   callStatus,
   fetchCompanyCallLog,
   mapCallLogRecord,
@@ -54,10 +55,14 @@ Deno.test('map: outbound/inbound counterpart, status, transcript status; fax and
   assertEquals([callStatus('Voicemail'), callStatus('No Answer'), callStatus('Missed'), callStatus('Accepted')], ['voicemail', 'no_answer', 'no_answer', 'completed'])
 })
 
-Deno.test('window: 7 days on the first run, then a 2-hour overlap', () => {
+Deno.test('window: 7 days on the first run, then everything since the saved position plus a 1-day overlap', () => {
   const now = new Date('2026-12-16T00:00:00Z')
   assertEquals(syncWindow(null, now).from.toISOString(), '2026-12-09T00:00:00.000Z')
-  assertEquals(syncWindow(new Date('2026-12-15T23:45:00Z'), now).from.toISOString(), '2026-12-15T21:45:00.000Z')
+  // a regular 3-day gap: the window covers all 3 days and the day before
+  const w = syncWindow(new Date('2026-12-13T00:00:00Z'), now)
+  assertEquals([w.from.toISOString(), w.to.toISOString()], ['2026-12-12T00:00:00.000Z', '2026-12-16T00:00:00.000Z'])
+  // a longer gap (chain re-seeded after an outage) still starts at the saved position
+  assertEquals(syncWindow(new Date('2026-12-01T06:00:00Z'), now).from.toISOString(), '2026-11-30T06:00:00.000Z')
 })
 
 Deno.test('config: all four secrets required', () => {
@@ -99,4 +104,23 @@ Deno.test('call log: follows pages, company scope, voice only, date window', asy
   assertEquals(records.map((r) => r.id), ['a', 'b'])
   assertEquals(urls[0].pathname, '/restapi/v1.0/account/~/call-log')
   assertEquals([urls[0].searchParams.get('type'), urls[1].searchParams.get('page'), urls[0].searchParams.get('dateFrom')], ['Voice', '2', '2026-12-15T00:00:00.000Z'])
+  assertEquals(urls[0].searchParams.get('perPage'), String(CALL_LOG_PAGE_SIZE))
+})
+
+Deno.test('call log: pages through a large 3-day window until there is no next page', async () => {
+  let n = 0
+  const fake = () => {
+    n++
+    const records = Array.from({ length: n < 4 ? CALL_LOG_PAGE_SIZE : 17 }, (_, i) => call({ id: `p${n}-${i}` }))
+    return Promise.resolve(new Response(JSON.stringify({ records, navigation: n < 4 ? { nextPage: { uri: 'x' } } : {} })))
+  }
+  const window = { from: new Date('2026-12-12T00:00:00Z'), to: new Date('2026-12-16T00:00:00Z') }
+  const records = await fetchCompanyCallLog(CFG, 'tok', window, fake as typeof fetch)
+  assertEquals([n, records.length], [4, 3 * CALL_LOG_PAGE_SIZE + 17])
+})
+
+Deno.test('call log: past the page ceiling the run fails instead of skipping calls', async () => {
+  const fake = () => Promise.resolve(new Response(JSON.stringify({ records: [call()], navigation: { nextPage: { uri: 'x' } } })))
+  const window = { from: new Date('2026-12-12T00:00:00Z'), to: new Date('2026-12-16T00:00:00Z') }
+  await assertRejects(() => fetchCompanyCallLog(CFG, 'tok', window, fake as typeof fetch), Error, 'more than')
 })
