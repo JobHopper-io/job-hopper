@@ -325,6 +325,18 @@
       </router-link>
 
       <router-link
+        to="/admin/calls"
+        class="group rounded-2xl border border-neutral-border bg-white/40 hover:bg-white shadow-sm hover:shadow-md transition-all duration-150 px-6 py-5 block"
+      >
+        <h2 class="text-base font-heading font-semibold text-brand-charcoal mb-1">
+          Calls
+        </h2>
+        <p class="text-sm text-neutral-body">
+          Paste call notes to extract goals, needs, objections and next steps; match RingCentral calls to people.
+        </p>
+      </router-link>
+
+      <router-link
         to="/admin/email-approvals"
         class="group rounded-2xl border border-neutral-border bg-white/40 hover:bg-white shadow-sm hover:shadow-md transition-all duration-150 px-6 py-5 block"
       >
