@@ -63,6 +63,7 @@ export async function sendSystemAnnouncement(
       const fullHtml = wrapAnnouncementWithFooter(announcement.email_body_html, {
         preferencesUrl: footer.preferencesUrl,
         unsubscribeUrl: footer.unsubscribeUrl,
+        postalAddress: footer.postalAddress,
       })
       const result = await sendEmail({
         kind: "marketing",

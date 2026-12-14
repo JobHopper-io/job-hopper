@@ -17,6 +17,8 @@ export interface JobSummary {
 export interface TemplateFooterOptions {
   preferencesUrl: string
   unsubscribeUrl: string
+  /** Physical postal address (CAN-SPAM); shown in the footer when set. Required for marketing sends. */
+  postalAddress?: string | null
 }
 
 const DEFAULT_FOOTER_OPTIONS: TemplateFooterOptions = {
@@ -25,10 +27,10 @@ const DEFAULT_FOOTER_OPTIONS: TemplateFooterOptions = {
 }
 
 function footerHtml(opts: Partial<TemplateFooterOptions> = {}): string {
-  const { preferencesUrl, unsubscribeUrl } = { ...DEFAULT_FOOTER_OPTIONS, ...opts }
+  const { preferencesUrl, unsubscribeUrl, postalAddress } = { ...DEFAULT_FOOTER_OPTIONS, ...opts }
   return `
 <div style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #eee; font-size: 12px; color: #666;">
-  <p>Job-Hopper – curated job matches for you.</p>
+  <p>Job-Hopper – curated job matches for you.</p>${postalAddress ? `\n  <p>Job-Hopper, ${escapeHtml(postalAddress)}</p>` : ""}
   <p>
     <a href="${preferencesUrl}">Manage email preferences</a> ·
     <a href="${unsubscribeUrl}">Unsubscribe from all emails</a>
@@ -445,13 +447,14 @@ export function wrapAnnouncementWithFooter(
 ): string {
   const prefsUrl = footer?.preferencesUrl ?? DEFAULT_FOOTER_OPTIONS.preferencesUrl
   const unsubUrl = footer?.unsubscribeUrl ?? DEFAULT_FOOTER_OPTIONS.unsubscribeUrl
+  const postalAddress = footer?.postalAddress ?? null
   return `
 <!DOCTYPE html>
 <html>
 <head><meta charset="utf-8"></head>
 <body style="font-family: system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 1rem;">
   ${bodyHtml}
-  ${footerHtml({ preferencesUrl: prefsUrl, unsubscribeUrl: unsubUrl })}
+  ${footerHtml({ preferencesUrl: prefsUrl, unsubscribeUrl: unsubUrl, postalAddress })}
 </body>
 </html>`
 }
@@ -469,12 +472,13 @@ function stripHtmlToPlain(html: string): string {
   return html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
 }
 
 function truncate(s: string, maxLen: number): string {

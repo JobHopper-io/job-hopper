@@ -138,6 +138,8 @@ export interface FooterLinks {
   preferencesUrl: string
   unsubscribeUrl: string
   siteUrl: string
+  /** OUTBOUND_POSTAL_ADDRESS (CAN-SPAM); null when unset. sendEmail refuses marketing without it. */
+  postalAddress: string | null
 }
 
 /**
@@ -162,6 +164,7 @@ export async function getFooterLinksForProfile(
     preferencesUrl: `${siteUrl}/profile`,
     unsubscribeUrl: getUnsubscribeUrl(`${supabaseUrl.replace(/\/+$/, "")}/functions/v1`, token),
     siteUrl,
+    postalAddress: Deno.env.get("OUTBOUND_POSTAL_ADDRESS")?.trim() || null,
   }
 }
 
@@ -178,6 +181,6 @@ export async function getTransactionalFooterLinks(profileId: string | null, emai
       error: err instanceof Error ? err.message : String(err),
     })
     const siteUrl = Deno.env.get("SITE_URL") ?? "http://localhost:5173"
-    return { preferencesUrl: `${siteUrl}/profile`, unsubscribeUrl: `${siteUrl}/profile`, siteUrl }
+    return { preferencesUrl: `${siteUrl}/profile`, unsubscribeUrl: `${siteUrl}/profile`, siteUrl, postalAddress: null }
   }
 }

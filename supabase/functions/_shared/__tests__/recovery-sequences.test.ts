@@ -10,7 +10,7 @@ import {
   type SendState,
   type SequenceRow,
 } from '../recovery-sequences.ts'
-import type { RecoveryCandidate } from '../revenue-recovery-segments.ts'
+import { RECOVERY_SEGMENT_PRIORITY, type RecoveryCandidate } from '../revenue-recovery-segments.ts'
 import { candidate } from './recovery-fixtures.ts'
 import { TEMPLATE_REGISTRY } from '../email-template-registry.ts'
 
@@ -204,7 +204,7 @@ Deno.test('someone who paid (no longer a candidate) gets their open sequence sto
 
 // --- attribution ---
 
-const FOOTER = { siteUrl: 'https://job-hopper.io', unsubscribeUrl: 'https://x.supabase.co/functions/v1/unsubscribe-email?token=t', preferencesUrl: 'https://job-hopper.io/profile' }
+const FOOTER = { siteUrl: 'https://job-hopper.io', unsubscribeUrl: 'https://x.supabase.co/functions/v1/unsubscribe-email?token=t', preferencesUrl: 'https://job-hopper.io/profile', postalAddress: '1 Test St, Austin, TX 78701' }
 
 Deno.test('attribution: recovery type, campaign, stage, template key and UTM links', () => {
   const o = recoverySendOptions({ candidate: cancelled('a'), segment: 'cancelled', stage: 2, footer: FOOTER })
@@ -229,8 +229,25 @@ Deno.test('attribution: sendEmail logs type, campaign and sequence_stage, and re
   const result = await sendEmail({ ...options, supabase }, {
     isSuppressed: () => Promise.resolve(false),
     send: () => Promise.resolve({ success: true, messageId: 'm1' }),
+    postalAddress: FOOTER.postalAddress,
   })
   assertEquals(inserted.length, 1)
   assertEquals([inserted[0].type, inserted[0].campaign, inserted[0].sequence_stage, inserted[0].template_key], ['recovery', 'recovery_cancelled_s1', 1, 'recovery_cancelled_s1'])
   assertEquals(result.emailEventId, inserted[0].id)
+})
+
+Deno.test('recovery email: postal address and unsubscribe link in both text and HTML footers', () => {
+  const o = recoverySendOptions({ candidate: cancelled('a'), segment: 'cancelled', stage: 1, footer: FOOTER })
+  assert(o.text!.includes(`Job-Hopper, ${FOOTER.postalAddress}`))
+  assert(o.text!.includes(FOOTER.unsubscribeUrl))
+  assert(o.html!.includes(`Job-Hopper, ${FOOTER.postalAddress}`))
+})
+
+Deno.test('every recovery email: Reply-To the routed partnerships inbox, From name Job-Hopper Team', () => {
+  for (const segment of RECOVERY_SEGMENT_PRIORITY) {
+    for (const stage of [1, 2] as const) {
+      const o = recoverySendOptions({ candidate: cancelled('a'), segment, stage, footer: FOOTER })
+      assertEquals([o.replyTo, o.fromName], ['partnerships@job-hopper.co', 'Job-Hopper Team'], `${segment} s${stage}`)
+    }
+  }
 })

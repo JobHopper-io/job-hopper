@@ -61,6 +61,16 @@ export interface CallFunnelRow {
   paid: number
 }
 
+export interface SendSafety {
+  sent: number
+  bounced: number
+  complained: number
+  bounceRate: number
+  complaintRate: number
+  bounceWarning: boolean
+  complaintWarning: boolean
+}
+
 export interface GrowthDashboardReport {
   b2c: {
     totalSignups: number
@@ -246,6 +256,8 @@ export interface GrowthDashboardReport {
       blocked: number
     }[]
   }
+  /** Last 7 days of sends; warning flags use the 2% bounce / 0.1% complaint limits. */
+  sendSafety7d: Record<'outreach' | 'recovery', SendSafety>
   revenue: {
     mrrCents: number
     annualizedRevenueCents: number
