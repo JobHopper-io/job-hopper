@@ -3,7 +3,7 @@
 Built on `growth/day6-sales-copilot`. Nothing is deployed or pushed.
 
 - **Step 1:** the call schema, the shared call extraction (on midium), and the manual fallback form at `/admin/calls`.
-- **Step 2:** `ringcentral-sync`, which copies call metadata only, every 15 minutes.
+- **Step 2:** `ringcentral-sync`, which copies call metadata only. It ran every 15 minutes when built; since 2026-12-15 it runs every 3 days (`growth_settings.ringcentral_sync_interval_hours`, default 72), with a "Sync now" button on `/admin/calls`.
 - **Steps 3–5:** extraction fixes, the priority call queue at `/admin/call-queue` with approved call scripts, post-call follow-up drafts, and the sales-call funnel on the growth dashboard.
 
 This page shows five realistic call notes run against midium, each with a review of whether the extraction is faithful to the notes. It then summarizes what the queue, scripts, follow-ups and funnel do and how they're tested.
@@ -339,6 +339,16 @@ Those local rows were deleted afterwards because they hold real phone numbers.
 **The announcement can't be backdated.** RingCentral reports only the current setting, so the sync records when it first sees the outbound announcement on (`ringcentral_sync_state.outbound_announcement_since`). Outbound calls made before that stay "no consent", even when they're re-read later.
 
 ## To deploy (not done)
+
+**RingCentral sync interval (branch `growth/ringcentral-sync-interval`):**
+- Push migration `20261219120000_ringcentral_sync_interval.sql`, which adds `growth_settings.ringcentral_sync_interval_hours` (default 72, allowed 1–720).
+- Deploy `ringcentral-sync`, `run-scheduled-jobs` and `admin-calls`, plus the frontend for the "Sync now" button.
+- **If `ringcentral-sync` is already running on hosted:** its pending `scheduled_jobs` row still has the old 15-minute `run_at`. That run reads the new setting and schedules the next one 72 hours out, so no manual change is needed.
+- **The watchdog:** it re-seeds a chain only when it has no pending or running row. A pending run days ahead counts as healthy, so the 3-day gap never re-seeds or alerts.
+- **Changing the interval later:** `update growth_settings set ringcentral_sync_interval_hours = 24 where id = 1;`. It takes effect when the next run schedules the one after it. Values outside 1–720, or a failed read, fall back to 72.
+- **What each run covers:** everything since the last saved position plus a 1-day overlap, in pages of 1,000 (RingCentral rate-limits the call log). A window over 100,000 calls fails without saving its position, so no calls are skipped.
+
+**Day 6:**
 
 1. Run `db push` for `20261218120000_sales_copilot_calls.sql` and `20261218130000_call_queue.sql`. Main's `20261212120000` and `20261213120000` are still missing on hosted, so this needs `--include-all` or the temporary-copy approach.
 2. Set the `RINGCENTRAL_SERVER_URL`, `RINGCENTRAL_CLIENT_ID`, `RINGCENTRAL_CLIENT_SECRET` and `RINGCENTRAL_JWT` secrets on hosted. Until they're set, the sync skips RingCentral and only purges expired notes, and queue-started calls complete only when notes are pasted.

@@ -15,6 +15,9 @@
  *   approve_followup { draftId, subject, body }             -> { ok, emailEventId }
  *                 the rep's edited text; re-checked against the draft rules, then sent
  *   discard_followup { draftId }                            -> { ok }
+ *   sync        {}                                          -> { result }
+ *                 "Sync now": one ringcentral-sync run right away (the scheduled one is
+ *                 every few days); it doesn't move the scheduled run
  *
  * log and extract also draft a follow-up email (call-followup.ts) and return it as
  * followUp: stored pending_approval, never sent until approve_followup.
@@ -32,6 +35,7 @@ import {
   MAX_NOTES_CHARS,
   type NotesKind,
 } from './call-extraction.ts'
+import type { SyncResult } from './ringcentral-sync.ts'
 import { checkEditedFollowUp, draftFollowUp, type FollowUpDraft, type FollowUpRecipient, wantsFollowUp } from './call-followup.ts'
 
 export type SubjectKind = 'prospect' | 'institutional_lead' | 'profile'
@@ -76,6 +80,8 @@ export interface AdminCallsDeps {
   sendFollowUp: (callId: string, subject: string, body: string) => Promise<{ success: boolean; emailEventId: string | null; error?: string }>
   finishFollowUpDraft: (draftId: string, result: { sent: boolean; emailEventId: string | null; error: string | null }) => Promise<void>
   discardFollowUpDraft: (draftId: string) => Promise<boolean>
+  /** One RingCentral sync run (runRingCentralSync) with the service-role client. */
+  syncNow: () => Promise<SyncResult>
   chat: ChatFn
   model: string
   siteUrl: string
@@ -237,6 +243,11 @@ export function createAdminCallsHandler(deps: AdminCallsDeps) {
           const draftId = typeof body.draftId === 'string' && UUID_RE.test(body.draftId) ? body.draftId : null
           if (!draftId) return json({ error: 'Invalid draftId' }, 400)
           return (await deps.discardFollowUpDraft(draftId)) ? json({ ok: true }, 200) : json({ error: 'Draft not found or already sent' }, 404)
+        }
+        case 'sync': {
+          const result = await deps.syncNow()
+          if (result.error) return json({ error: `RingCentral sync failed: ${result.error}`, result }, 502)
+          return json({ result }, 200)
         }
         default:
           return json({ error: 'Unrecognized action' }, 400)

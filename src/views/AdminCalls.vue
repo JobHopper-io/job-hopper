@@ -4,9 +4,21 @@
       <h1 class="text-2xl sm:text-3xl font-heading font-semibold text-brand-charcoal mb-2">Calls</h1>
       <p class="text-sm text-neutral-body max-w-3xl">
         Paste notes from a call to pull out the person's goals, needs, objections and next steps. RingCentral
-        calls appear here automatically (time, direction and length only); match the ones nobody recognized under
-        "Unmatched calls".
+        calls are copied in every 3 days (time, direction and length only); use "Sync now" to bring them in right
+        away. Match the ones nobody recognized under "Unmatched calls".
       </p>
+      <div class="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          class="rounded-lg border border-neutral-border px-4 py-2 text-sm hover:bg-neutral-50 disabled:opacity-50"
+          :disabled="syncing"
+          @click="syncNow"
+        >
+          <font-awesome-icon v-if="syncing" icon="spinner" spin class="mr-1" />
+          Sync now
+        </button>
+        <p v-if="syncMessage" class="text-sm text-neutral-body" role="status">{{ syncMessage }}</p>
+      </div>
     </header>
 
     <!-- Manual fallback: paste notes -> extraction -->
@@ -278,6 +290,7 @@ import {
   type CallDisposition,
   type CallExtractionResult,
   type CallFollowUpDraft,
+  type RingCentralSyncResult,
   type CallNotesKind,
   type CallSubjectKind,
   type CallSubjectOption,
@@ -299,6 +312,8 @@ const followUps = ref<CallFollowUpDraft[]>([])
 const edits = ref<Record<string, { subject: string; body: string }>>({})
 const followUpError = ref<string | null>(null)
 const busyDraft = ref<string | null>(null)
+const syncing = ref(false)
+const syncMessage = ref<string | null>(null)
 const savedDisposition = ref<CallDisposition | null>(null)
 
 const triage = ref<AdminCallRow[]>([])
@@ -420,6 +435,23 @@ async function loadLists() {
   followUps.value = f.data?.drafts ?? []
   // Keep the rep's unsaved edits; start new drafts from their stored text.
   edits.value = Object.fromEntries(followUps.value.map((d) => [d.id, edits.value[d.id] ?? { subject: d.subject, body: d.body }]))
+}
+
+function describeSync(r: RingCentralSyncResult): string {
+  if (r.skipped === 'not_configured') return 'RingCentral isn\'t connected yet, so there was nothing to sync.'
+  const parts = [`${r.inserted ?? 0} new`, `${r.updated ?? 0} updated`]
+  if (r.claimed) parts.push(`${r.claimed} matched to calls started from the queue`)
+  if (r.unmatched) parts.push(`${r.unmatched} need matching below`)
+  return `Synced ${r.fetched ?? 0} calls: ${parts.join(', ')}.`
+}
+
+async function syncNow() {
+  syncing.value = true
+  syncMessage.value = null
+  const { data, error } = await adminCallsAPI.syncNow()
+  syncing.value = false
+  syncMessage.value = error ? error.message : data ? describeSync(data.result) : null
+  if (!error) await loadLists()
 }
 
 async function approveFollowUp(id: string) {

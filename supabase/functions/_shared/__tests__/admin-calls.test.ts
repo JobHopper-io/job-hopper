@@ -21,6 +21,7 @@ function harness(over: Partial<AdminCallsDeps> = {}, draftReply: string = DRAFT_
     created: [] as unknown[], notes: [] as [string, string, string][], extractions: [] as [string, CallExtraction][],
     assigned: [] as [string, SubjectRef][], dispositions: [] as [string, string][],
     drafts: [] as DraftRow[], sent: [] as [string, string, string][],
+    syncs: 0,
   }
   const deps: AdminCallsDeps = {
     getCallerUserId: () => Promise.resolve('u1'),
@@ -60,6 +61,7 @@ function harness(over: Partial<AdminCallsDeps> = {}, draftReply: string = DRAFT_
       if (d) d.status = 'discarded'
       return Promise.resolve(!!d)
     },
+    syncNow: () => (log.syncs++, Promise.resolve({ purgedTranscripts: 0, fetched: 3, inserted: 2, updated: 1, unmatched: 1, claimed: 0 })),
     chat: (messages) => Promise.resolve({ ok: true, content: messages[0].content.includes('follow-up email after a phone call') ? draftReply : LLM_JSON }),
     model: 'lite',
     siteUrl: 'https://job-hopper.io',
@@ -217,4 +219,23 @@ Deno.test('follow-up: a failed send is kept as send_failed and can be approved a
   fail = false
   assertEquals((await h.call(approve)).status, 200)
   assertEquals(h.log.drafts[0].status, 'sent')
+})
+
+// --- Sync now ---
+
+Deno.test('sync: admins run one RingCentral sync right away; failures are 502 with the counts', async () => {
+  const h = harness()
+  const res = await h.call({ action: 'sync' })
+  assertEquals(res.status, 200)
+  assertEquals((await res.json()).result.inserted, 2)
+  assertEquals(h.log.syncs, 1)
+  const skipped = harness({ syncNow: () => Promise.resolve({ purgedTranscripts: 0, skipped: 'not_configured' as const }) })
+  assertEquals(await (await skipped.call({ action: 'sync' })).json(), { result: { purgedTranscripts: 0, skipped: 'not_configured' } })
+  const failing = harness({ syncNow: () => Promise.resolve({ purgedTranscripts: 0, error: 'RingCentral auth failed (401 OAU-123)' }) })
+  const bad = await failing.call({ action: 'sync' })
+  assertEquals(bad.status, 502)
+  assert((await bad.json()).error.includes('OAU-123'))
+  const notAdmin = harness({ isAdmin: () => Promise.resolve(false) })
+  assertEquals((await notAdmin.call({ action: 'sync' })).status, 403)
+  assertEquals(notAdmin.log.syncs, 0)
 })
