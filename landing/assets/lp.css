@@ -4,3 +4,8 @@ footer{border-top:1px solid #222831;padding:24px 16px 32px;text-align:center;fon
 footer a{color:var(--mut);margin:0 10px}
 footer p{margin-top:10px}
 .cta:focus-visible,.ov:focus-visible,footer a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+/* Mobile only: shown by lp.js while neither page CTA is on screen. */
+.sticky{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(11,13,16,.94);border-top:1px solid #222831}
+.sticky .cta{max-width:420px;margin:0 auto;padding:14px 20px;font-size:18px}
+.ctl button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (min-width:860px){.sticky{display:none}}

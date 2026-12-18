@@ -25,21 +25,31 @@ h1{grid-area:head;font-size:clamp(24px,6.4vw,44px);line-height:1.15;font-weight:
 #play{width:84px;height:84px;border-radius:50%;background:var(--acc)}
 #play::after{content:"";position:absolute;left:34px;top:26px;border-style:solid;border-width:16px 0 16px 26px;border-color:transparent transparent transparent #111}
 .cta-wrap{grid-area:cta;width:100%;max-width:420px}
+.terms{margin-top:8px;font-size:14px;line-height:1.4;color:var(--mut)}
 .cta{display:block;text-align:center;padding:17px 20px;border-radius:12px;background:var(--acc);color:#111;font-weight:800;font-size:20px;text-decoration:none}
 .copy{grid-area:copy;max-width:520px}
 .sub{font-size:19px;color:var(--fg)}
 .pts{list-style:none;padding:0;margin-top:14px;display:grid;gap:10px;text-align:left}
 .pts li{position:relative;padding-left:28px;color:var(--mut)}
 .pts li::before{content:"";position:absolute;left:4px;top:.45em;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.brand{max-width:1100px;margin:0 auto;padding:12px 16px 0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;font-weight:700;color:var(--mut)}
+.ctl{position:absolute;left:10px;top:10px;display:flex;gap:8px}
+.ctl[hidden]{display:none}
+.ctl button{width:40px;height:40px;padding:9px;border:0;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;cursor:pointer}
+.ctl svg{display:block;width:100%;height:100%;fill:currentColor}
+.i-play,.i-on,.paused .i-pause,.sound .i-off{display:none}
+.paused .i-play,.sound .i-on{display:inline}
 @media (min-width:860px){
-.lp{grid-template-columns:auto 1fr;grid-template-areas:"player ." "player head" "player copy" "player cta" "player .";grid-template-rows:1fr auto auto auto 1fr;column-gap:56px;row-gap:18px;justify-items:start;text-align:left;padding-top:48px}
+.brand{justify-content:flex-start}
+.lp{grid-template-columns:auto 1fr;grid-template-areas:"player ." "player head" "player copy" "player cta" "player .";grid-template-rows:1fr auto auto auto 1fr;column-gap:56px;row-gap:18px;justify-items:start;text-align:left;padding-top:28px}
 .player{height:min(80vh,720px)}
 }
 </style>
-<link rel="stylesheet" href="/assets/lp.css?v=2" media="print" onload="this.media='all'">
-<noscript><link rel="stylesheet" href="/assets/lp.css?v=2"></noscript>
+<link rel="stylesheet" href="/assets/lp.css?v=3" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="/assets/lp.css?v=3"></noscript>
 </head>
 <body data-page="lp2" data-campaign="tj_lp2">
+<header class="brand"><img src="/assets/rabbit.png" width="24" height="23" alt="">Job-Hopper</header>
 <main class="lp">
   <h1>Stop applying to jobs that aren't real.</h1><!-- TODO copy -->
 
@@ -49,11 +59,16 @@ h1{grid-area:head;font-size:clamp(24px,6.4vw,44px);line-height:1.15;font-weight:
       <source src="https://imekpzzvylngpoagcdow.supabase.co/storage/v1/object/public/landing-media/lp2-v1.mp4" type="video/mp4">
     </video>
     <button id="sound" class="ov" type="button" hidden>Tap for sound</button>
+    <div id="ctl" class="ctl" hidden>
+      <button id="pp" type="button" aria-label="Pause video"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h4v14H7zm6 0h4v14h-4z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button>
+      <button id="mute" type="button" aria-label="Turn sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9z"/><path class="i-on" d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2"/><path class="i-off" d="M15 9l6 6m0-6l-6 6" stroke="currentColor" stroke-width="2"/></svg></button>
+    </div>
     <button id="play" class="ov" type="button" aria-label="Play video with sound" hidden></button>
   </div>
 
   <div class="cta-wrap">
-    <a class="cta" href="https://job-hopper.io/register?utm_source=trafficjunky&amp;utm_medium=paid&amp;utm_campaign=tj_lp2&amp;utm_content=lp2&amp;lp=lp2">See real open jobs, free</a><!-- TODO copy -->
+    <a class="cta" href="https://job-hopper.io/register?utm_source=trafficjunky&amp;utm_medium=paid&amp;utm_campaign=tj_lp2&amp;utm_content=lp2&amp;lp=lp2">Start your 7-day free trial</a>
+    <p class="terms">Free for 7 days. Cancel anytime before the trial ends and you won't be charged.</p>
   </div>
 
   <div class="copy">
@@ -61,20 +76,25 @@ h1{grid-area:head;font-size:clamp(24px,6.4vw,44px);line-height:1.15;font-weight:
     <ul class="pts">
       <li>Only verified open jobs</li><!-- TODO copy -->
       <li>Matched to your profile</li><!-- TODO copy -->
-      <li>See which employers have sponsored visas before (a signal, not a guarantee)</li><!-- TODO copy -->
+      <li>Find hiring manager contacts so you can reach out directly</li>
     </ul>
   </div>
 </main>
 
 <section class="again">
-  <a class="cta" href="https://job-hopper.io/register?utm_source=trafficjunky&amp;utm_medium=paid&amp;utm_campaign=tj_lp2&amp;utm_content=lp2&amp;lp=lp2">See real open jobs, free</a><!-- TODO copy -->
+  <a class="cta" href="https://job-hopper.io/register?utm_source=trafficjunky&amp;utm_medium=paid&amp;utm_campaign=tj_lp2&amp;utm_content=lp2&amp;lp=lp2">Start your 7-day free trial</a>
+  <p class="terms">Free for 7 days. Cancel anytime before the trial ends and you won't be charged.</p>
 </section>
+
+<div id="sticky" class="sticky" hidden>
+  <a class="cta" href="https://job-hopper.io/register?utm_source=trafficjunky&amp;utm_medium=paid&amp;utm_campaign=tj_lp2&amp;utm_content=lp2&amp;lp=lp2">Start your 7-day free trial</a>
+</div>
 
 <footer>
   <a href="https://job-hopper.io/privacy">Privacy Policy</a>
   <a href="https://job-hopper.io/terms">Terms</a>
   <p>© 2025 Job-Hopper. All rights reserved.</p>
 </footer>
-<script src="/assets/lp.js?v=2" defer></script>
+<script src="/assets/lp.js?v=3" defer></script>
 </body>
 </html>

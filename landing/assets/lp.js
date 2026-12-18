@@ -57,6 +57,33 @@ var REGISTER_URL = 'https://job-hopper.io/register';
   soundBtn.addEventListener('click', startWithSound);
   playBtn.addEventListener('click', startWithSound);
 
+  // Small pause + mute controls, shown once the video is actually playing.
+  var ctl = document.getElementById('ctl');
+  var pp = document.getElementById('pp');
+  var mute = document.getElementById('mute');
+  pp.addEventListener('click', function () { if (v.paused) v.play(); else v.pause(); });
+  mute.addEventListener('click', function () { v.muted = !v.muted; });
+  function syncControls() {
+    ctl.classList.toggle('paused', v.paused);
+    ctl.classList.toggle('sound', !v.muted);
+    pp.setAttribute('aria-label', v.paused ? 'Play video' : 'Pause video');
+    mute.setAttribute('aria-label', v.muted ? 'Turn sound on' : 'Turn sound off');
+    if (!v.muted) { soundBtn.hidden = true; once('video_unmuted'); }
+  }
+  ['play', 'pause', 'volumechange'].forEach(function (e) { v.addEventListener(e, syncControls); });
+  v.addEventListener('playing', function () { ctl.hidden = false; });
+
+  // Mobile sticky CTA (hidden by CSS on desktop): on while neither page CTA is on screen.
+  var sticky = document.getElementById('sticky');
+  if ('IntersectionObserver' in window) {
+    var onScreen = new Set();
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) onScreen.add(e.target); else onScreen.delete(e.target); });
+      sticky.hidden = onScreen.size > 0;
+    });
+    document.querySelectorAll('.cta-wrap .cta, .again .cta').forEach(function (a) { io.observe(a); });
+  }
+
   v.addEventListener('playing', function () { once('video_started'); });
   // The video loops, so 'ended' never fires: complete = time wrapped back to the start.
   v.addEventListener('timeupdate', function () {
