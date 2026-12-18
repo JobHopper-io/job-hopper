@@ -39,8 +39,8 @@
   [headers.values]
     Cache-Control = "public, max-age=300, must-revalidate"
 
-# Long cache. Files aren't fingerprinted: after changing lp.css/lp.js bump ?v= in both pages;
-# after swapping a video, add/bump ?v= on its poster + source URLs too, or old copies stay cached up to a week.
+# Long cache. lp.css/lp.js aren't fingerprinted: after changing them bump ?v= in both pages.
+# Videos live in the landing-media Storage bucket; posters here use versioned names (lp1-v1.jpg).
 [[headers]]
   for = "/assets/*"
   [headers.values]

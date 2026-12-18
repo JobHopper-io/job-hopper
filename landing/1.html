@@ -7,7 +7,8 @@
 <meta name="description" content="Job-Hopper checks every job is still open before you see it, and matches it to you."><!-- TODO copy -->
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b0d10">
-<link rel="preload" as="image" href="/media/lp1.jpg" fetchpriority="high"><!-- VIDEO: poster -->
+<link rel="preload" as="image" href="/media/lp1-v1.jpg" fetchpriority="high"><!-- VIDEO: poster -->
+<link rel="preconnect" href="https://imekpzzvylngpoagcdow.supabase.co"><!-- video bucket + event beacon -->
 <style>
 /* Critical CSS: above-the-fold only, kept identical in 1.html and 2.html. The rest is in /assets/lp.css. */
 :root{--bg:#0b0d10;--fg:#f2f4f7;--mut:#b4bac4;--acc:#f5b83d}
@@ -44,10 +45,9 @@ h1{grid-area:head;font-size:clamp(24px,6.4vw,44px);line-height:1.15;font-weight:
   <h1>Stop applying to jobs that aren't real.</h1><!-- TODO copy -->
 
   <div class="player">
-    <!-- VIDEO: swap lp1.* in /media (scripts/prepare-video.sh <input.mp4> lp1) -->
-    <video id="v" autoplay muted playsinline loop preload="metadata" poster="/media/lp1.jpg" width="720" height="1280">
-      <source src="/media/lp1.webm" type="video/webm">
-      <source src="/media/lp1.mp4" type="video/mp4">
+    <!-- VIDEO: new version = new name (lp1-v2): scripts/prepare-video.sh prints the upload command + URLs. No webm: VP9 was bigger for this video. -->
+    <video id="v" autoplay muted playsinline loop preload="metadata" poster="/media/lp1-v1.jpg" width="540" height="960">
+      <source src="https://imekpzzvylngpoagcdow.supabase.co/storage/v1/object/public/landing-media/lp1-v1.mp4" type="video/mp4">
     </video>
     <button id="sound" class="ov" type="button" hidden>Tap for sound</button>
     <button id="play" class="ov" type="button" aria-label="Play video with sound" hidden></button>

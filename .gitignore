@@ -59,3 +59,7 @@ job-processor-service/data/raw/
 CLAUDE.md
 
 qr-codes/
+
+# Landing-page video lives in the landing-media Storage bucket (landing/scripts/prepare-video.sh)
+landing/media/*.mp4
+landing/media/*.webm
