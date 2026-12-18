@@ -1,0 +1,6 @@
+/* Below-the-fold styles shared by /1 and /2. Above-the-fold styles are inlined in each page. */
+.again{max-width:420px;margin:8px auto 0;padding:24px 16px 40px;text-align:center}
+footer{border-top:1px solid #222831;padding:24px 16px 32px;text-align:center;font-size:14px;color:var(--mut)}
+footer a{color:var(--mut);margin:0 10px}
+footer p{margin-top:10px}
+.cta:focus-visible,.ov:focus-visible,footer a:focus-visible{outline:3px solid #fff;outline-offset:3px}

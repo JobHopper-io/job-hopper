@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Job-Hopper: only real, open jobs</title><!-- TODO copy -->
+<meta name="description" content="Job-Hopper checks every job is still open before you see it, and matches it to you."><!-- TODO copy -->
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b0d10">
+<link rel="preload" as="image" href="/media/lp1.jpg" fetchpriority="high"><!-- VIDEO: poster -->
+<style>
+/* Critical CSS: above-the-fold only, kept identical in 1.html and 2.html. The rest is in /assets/lp.css. */
+:root{--bg:#0b0d10;--fg:#f2f4f7;--mut:#b4bac4;--acc:#f5b83d}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+.lp{max-width:1100px;margin:0 auto;padding:12px 16px 24px;display:grid;gap:14px;justify-items:center;text-align:center;grid-template-areas:"head" "player" "cta" "copy"}
+h1{grid-area:head;font-size:clamp(24px,6.4vw,44px);line-height:1.15;font-weight:800;letter-spacing:-.02em}
+.player{grid-area:player;position:relative;height:min(65svh,calc(100vw*16/9 - 32px*16/9));aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:#000}
+@supports not (height:1svh){.player{height:min(65vh,calc(100vw*16/9 - 32px*16/9))}}
+.player video{width:100%;height:100%;object-fit:cover;display:block}
+.ov{position:absolute;inset:0;margin:auto;border:0;cursor:pointer;font:inherit}
+.ov[hidden]{display:none}
+#sound{width:max-content;height:max-content;padding:16px 26px;border-radius:999px;background:rgba(0,0,0,.72);color:#fff;font-weight:700;font-size:20px;box-shadow:0 0 0 2px var(--acc)}
+#play{width:84px;height:84px;border-radius:50%;background:var(--acc)}
+#play::after{content:"";position:absolute;left:34px;top:26px;border-style:solid;border-width:16px 0 16px 26px;border-color:transparent transparent transparent #111}
+.cta-wrap{grid-area:cta;width:100%;max-width:420px}
+.cta{display:block;text-align:center;padding:17px 20px;border-radius:12px;background:var(--acc);color:#111;font-weight:800;font-size:20px;text-decoration:none}
+.small{margin-top:8px;color:var(--mut);font-size:15px}
+.copy{grid-area:copy;max-width:520px}
+.sub{font-size:19px;color:var(--fg)}
+.pts{list-style:none;padding:0;margin-top:14px;display:grid;gap:10px;text-align:left}
+.pts li{position:relative;padding-left:28px;color:var(--mut)}
+.pts li::before{content:"";position:absolute;left:4px;top:.45em;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+@media (min-width:860px){
+.lp{grid-template-columns:auto 1fr;grid-template-areas:"player ." "player head" "player copy" "player cta" "player .";grid-template-rows:1fr auto auto auto 1fr;column-gap:56px;row-gap:18px;justify-items:start;text-align:left;padding-top:48px}
+.player{height:min(80vh,720px)}
+}
+</style>
+<link rel="stylesheet" href="/assets/lp.css?v=2" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="/assets/lp.css?v=2"></noscript>
+</head>
+<body data-page="lp1" data-campaign="tj_lp1">
+<main class="lp">
+  <h1>Stop applying to jobs that aren't real.</h1><!-- TODO copy -->
+
+  <div class="player">
+    <!-- VIDEO: swap lp1.* in /media (scripts/prepare-video.sh <input.mp4> lp1) -->
+    <video id="v" autoplay muted playsinline loop preload="metadata" poster="/media/lp1.jpg" width="720" height="1280">
+      <source src="/media/lp1.webm" type="video/webm">
+      <source src="/media/lp1.mp4" type="video/mp4">
+    </video>
+    <button id="sound" class="ov" type="button" hidden>Tap for sound</button>
+    <button id="play" class="ov" type="button" aria-label="Play video with sound" hidden></button>
+  </div>
+
+  <div class="cta-wrap">
+    <a class="cta" href="https://job-hopper.io/register?utm_source=trafficjunky&amp;utm_medium=paid&amp;utm_campaign=tj_lp1&amp;utm_content=lp1&amp;lp=lp1">See real open jobs, free</a><!-- TODO copy -->
+    <p class="small">No card needed to start.</p><!-- TODO copy -->
+  </div>
+
+  <div class="copy">
+    <p class="sub">Job-Hopper checks every job is still open before you see it, and matches it to you.</p><!-- TODO copy -->
+    <ul class="pts">
+      <li>Only verified open jobs</li><!-- TODO copy -->
+      <li>Matched to your profile</li><!-- TODO copy -->
+      <li>See which employers have sponsored visas before (a signal, not a guarantee)</li><!-- TODO copy -->
+    </ul>
+  </div>
+</main>
+
+<section class="again">
+  <a class="cta" href="https://job-hopper.io/register?utm_source=trafficjunky&amp;utm_medium=paid&amp;utm_campaign=tj_lp1&amp;utm_content=lp1&amp;lp=lp1">See real open jobs, free</a><!-- TODO copy -->
+  <p class="small">No card needed to start.</p><!-- TODO copy -->
+</section>
+
+<footer>
+  <a href="https://job-hopper.io/privacy">Privacy Policy</a>
+  <a href="https://job-hopper.io/terms">Terms</a>
+  <p>© 2025 Job-Hopper. All rights reserved.</p>
+</footer>
+<script src="/assets/lp.js?v=2" defer></script>
+</body>
+</html>
