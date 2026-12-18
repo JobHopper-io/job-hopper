@@ -51,7 +51,7 @@ for f in "$out/$name".{mp4,webm,jpg}; do
   printf '%8s KB  %s\n' "$(( $(wc -c < "$f") / 1024 ))" "$f"
 done
 mp4_kb=$(( $(wc -c < "$out/$name.mp4") / 1024 ))
-[ "$mp4_kb" -lt 3072 ] || echo "warning: $name.mp4 is ${mp4_kb} KB (target < 3072). Trim it, pass a smaller height (e.g. 960) or CRF=30 ABR=64k." >&2
+[ "$mp4_kb" -lt 3072 ] || echo "warning: $name.mp4 is ${mp4_kb} KB (target < 3072). Trim it, pass a smaller height or a higher CRF (e.g. CRF=30 ABR=64k)." >&2
 
 upload() { # <file> <content-type>
   echo "  supabase storage cp --experimental --linked --cache-control 'max-age=31536000, immutable' \\"
