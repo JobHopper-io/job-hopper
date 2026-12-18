@@ -4,7 +4,7 @@
  */
 
 import type {
-  Subscription,
+  ProfileSubscription,
   SubscriptionStatus,
   SubscriptionProduct,
   Product,
@@ -277,7 +277,7 @@ export const subscriptionAPI = {
 
   async getProfileSubscriptionData(): Promise<{
     data: {
-      subscriptions: Subscription[]
+      subscriptions: ProfileSubscription[]
       products: Product[]
       subscriptionProducts: SubscriptionProduct[]
     } | null

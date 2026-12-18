@@ -19,6 +19,17 @@ jobs:
       - run: npx eslint . --max-warnings=0
       - run: npm run build
 
+  # Frontend unit tests (src/**/__tests__) on Node's built-in runner. Node 22.18+ strips
+  # TypeScript itself; the tested modules have no dependencies, so no npm ci.
+  frontend-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm run test:unit
+
   edge-functions:
     runs-on: ubuntu-latest
     steps:

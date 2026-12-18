@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { authAPI, onAuthStateChange } from '@/lib/auth'
 import { profileAPI } from '@/lib/profile'
+import { AD_ATTRIBUTION_KEYS, captureAdTouch } from '@/lib/adAttribution'
 import { partnerPortalAPI } from '@/lib/partnerPortal'
 import { useUserStore } from '@/stores/user'
 import ChatWidget from '@/components/ChatWidget.vue'
@@ -141,16 +142,18 @@ onMounted(async () => {
       // SPA (e.g. an ad link), mirroring landing_path's capture on static SEO pages
       // (scripts/generate-seo-pages.mjs). Read once per app load; never overwritten.
       try {
+        // utm_content / tj_click_id / lp come from the TrafficJunky landing pages' CTA
+        // (landing/assets/lp.js); the signup trigger stores them on the profile.
         const params = new URLSearchParams(window.location.search)
-        const utmSource = params.get('utm_source')
-        const utmCampaign = params.get('utm_campaign')
-        const utmMedium = params.get('utm_medium')
-        if (utmSource) sessionStorage.setItem('utm_source', utmSource)
-        if (utmCampaign) sessionStorage.setItem('utm_campaign', utmCampaign)
-        if (utmMedium) sessionStorage.setItem('utm_medium', utmMedium)
+        for (const key of AD_ATTRIBUTION_KEYS) {
+          const value = params.get(key)
+          if (value) sessionStorage.setItem(key, value)
+        }
       } catch {
         // sessionStorage unavailable (privacy mode, etc.) - attribution is best-effort.
       }
+      // Same params, kept across visits for 30 days, first touch wins (src/lib/adAttribution.ts).
+      captureAdTouch(new URLSearchParams(window.location.search))
 
       // Organic-referral fallback (no utm tag needed) for the same first-touch moment -
       // only meaningful on this initial load (App.vue mounts once per full page load,

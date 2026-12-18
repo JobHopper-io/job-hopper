@@ -40,6 +40,11 @@ export type ProfileUserEditable = Pick<
 
 // Subscription and product types from DB schema
 export type Subscription = Tables<'subscriptions'>
+/** The columns subscriptionAPI.getProfileSubscriptionData() selects (user store). */
+export type ProfileSubscription = Pick<
+  Subscription,
+  'id' | 'stripe_subscription_id' | 'profile_id' | 'status' | 'current_period_ends_at'
+>
 export type SubscriptionStatus = Enums<'subscription_status'>
 export type Product = Tables<'products'>
 export type ProductCategory = Enums<'product_category'>

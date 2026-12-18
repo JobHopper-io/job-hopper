@@ -6,7 +6,7 @@ import { getStatusLabel } from '@/lib/subscription'
 import { supabase } from '@/lib/supabase'
 import type {
   Profile,
-  Subscription,
+  ProfileSubscription,
   Product,
   SubscriptionProduct,
   SubscriptionStatus,
@@ -28,7 +28,7 @@ export const useUserStore = defineStore('user', () => {
 
   // Raw DB Data
   const profile = ref<Profile | null>(null)
-  const subscriptions = ref<Subscription[]>([])
+  const subscriptions = ref<ProfileSubscription[]>([])
   const products = ref<Product[]>([])
   const subscriptionProducts = ref<SubscriptionProduct[]>([])
   const freemiumUsage = ref<FreemiumUsage | null>(null)

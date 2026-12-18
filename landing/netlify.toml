@@ -1,0 +1,52 @@
+# go.job-hopper.io: its own Netlify site with base directory "landing", no build step.
+[build]
+  publish = "."
+
+[[redirects]]
+  from = "/1"
+  to = "/1.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/2"
+  to = "/2.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/"
+  to = "https://job-hopper.io/"
+  status = 302
+
+[[redirects]]
+  from = "/scripts/*"
+  to = "/404"
+  status = 404
+  force = true
+
+# Short cache for pages (one rule per path: Netlify merges every rule that matches a path).
+[[headers]]
+  for = "/1"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+[[headers]]
+  for = "/2"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+# Long cache. lp.css/lp.js aren't fingerprinted: after changing them bump ?v= in both pages.
+# Videos live in the landing-media Storage bucket; posters here use versioned names (lp1-v1.jpg).
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, immutable"
+
+[[headers]]
+  for = "/media/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800, immutable"
