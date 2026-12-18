@@ -289,6 +289,12 @@ verify_jwt = false
 [functions.classify-replies]
 verify_jwt = false
 
+# Public first-party event beacon from the TrafficJunky landing pages (go.job-hopper.io,
+# /landing). navigator.sendBeacon can't send auth headers. Only known page/event values are
+# stored, bots are dropped, writes are rate limited per hashed IP; no public read (RLS).
+[functions.landing-events]
+verify_jwt = false
+
 [edge_runtime]
 enabled = true
 # Supported request policies: `oneshot`, `per_worker`.

@@ -215,6 +215,10 @@
 ### qr_scans
 - **Meaning**: One row per visit to a printed QR code's `/go/<campaign>` link (`record_qr_scan()`, callable signed-out; malformed slugs ignored). Campaign → landing page lives in `src/lib/qrCampaigns.ts`, not the DB. Anyone can add a scan, so counts are indicative. Signups from a scan carry `utm_source = 'qr'` and `utm_campaign = <campaign>` on the profile. `organic_growth_counts()` (service role) aggregates it with SEO views and seo/qr/widget signups for `/admin/growth-dashboard`.
 
+### landing_events, landing_event_hits
+- **Meaning**: First-party funnel events from the TrafficJunky paid landing pages (`/landing`, go.job-hopper.io/1 and /2): `page_view`, `video_started`, `video_unmuted`, `video_50`, `video_complete`, `cta_click`, with `page` (`lp1`/`lp2`), the TrafficJunky `tj_click_id`, and the visitor's incoming `utm_campaign`/`utm_content` (the ad, not the page). `user_agent_short` is a coarse `os/browser` only.
+- **Non‑obvious rules**: Written only by the public `landing-events` edge function via `record_landing_event()` (service role, no grant); bots are dropped and each IP is limited to 120 events per 10 minutes. `landing_event_hits` holds only SHA-256 IP hashes for that limit and is pruned to the last hour. Anyone can send events, so counts are indicative. No public read (RLS, no policies).
+
 ### referral_codes, referral_clicks
 - **Meaning**: One public 8-character code per profile or per ambassador (links are `/r/CODE`), issued on first use (`get_my_referral()`, ambassador approval). `referral_clicks` counts link visits (anyone can add one, so it's indicative only).
 
