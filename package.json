@@ -13,6 +13,7 @@
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
     "lint": "eslint . --fix",
+    "test:unit": "node --test 'src/**/__tests__/*.test.ts'",
     "db:types": "npx supabase gen types typescript --project-id imekpzzvylngpoagcdow --schema public > src/types/supabase.ts",
     "db:types:local": "npx supabase gen types typescript --local --schema public > src/types/supabase.ts",
     "extract-docs:base": "node scripts/extract-support-docs.mjs",

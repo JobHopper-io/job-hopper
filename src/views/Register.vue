@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
 import type { AuthError } from '@supabase/supabase-js'
 import { type AdAttribution, authAPI, DEFAULT_PHONE_COUNTRY, getPhoneCountryOptions, validatePhoneNumber } from '@/lib/auth'
+import { clearAdTouch, readAdTouch } from '@/lib/adAttribution'
 import { MARKETING_EMAIL_WORDING_TEXT } from '@/lib/consent'
 import { storedReferralCode } from '@/lib/referrals'
 import type { CountryCode } from 'libphonenumber-js'
@@ -180,6 +181,14 @@ const handleCreateAccount = async () => {
       utmMedium = undefined
       trialInviteCode = undefined
     }
+    // A first touch from an earlier visit (30 days) wins over this tab's values, as a set.
+    const firstTouch = readAdTouch()
+    if (firstTouch) {
+      utmSource = firstTouch.utm_source
+      utmCampaign = firstTouch.utm_campaign
+      utmMedium = firstTouch.utm_medium
+      adAttribution = { utmContent: firstTouch.utm_content, tjClickId: firstTouch.tj_click_id, lp: firstTouch.lp }
+    }
     const { data: signUpData, error: signUpError } = await authAPI.signUp(
       email.value,
       password.value,
@@ -254,6 +263,7 @@ const handleCreateAccount = async () => {
         'This email is already registered. Please sign in or use a different email address.'
       return
     }
+    clearAdTouch()
     if (!signUpData.session && signUpData.user) {
       router.push('/confirm-email')
     } else {
