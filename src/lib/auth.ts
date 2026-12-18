@@ -15,6 +15,13 @@ export function normalizePhoneToDigits(phone: string): string {
 /** Default country when user does not select one (e.g. US for "555-123-4567"). */
 export const DEFAULT_PHONE_COUNTRY: CountryCode = 'US'
 
+/** Paid-ad click details carried from the landing pages' CTA to signup. */
+export interface AdAttribution {
+  utmContent?: string
+  tjClickId?: string
+  lp?: string
+}
+
 export interface PhoneValidationResult {
   valid: boolean
   error?: string
@@ -103,6 +110,8 @@ export const authAPI = {
     consent?: { marketingEmail: boolean; sms: boolean },
     /** From a /r/CODE link. Recorded in referrals by the record_signup_referral trigger. */
     referralCode?: string,
+    /** From the TrafficJunky landing pages. Stored on the profile by record_signup_ad_attribution. */
+    adAttribution: AdAttribution = {},
   ) {
     const { data, error } = await supabase.auth.signUp({
       email,
@@ -120,6 +129,9 @@ export const authAPI = {
           utm_medium: utmMedium || null,
           trial_invite_code: trialInviteCode || null,
           referral_code: referralCode || null,
+          utm_content: adAttribution.utmContent || null,
+          tj_click_id: adAttribution.tjClickId || null,
+          lp: adAttribution.lp || null,
           ...(consent
             ? {
                 marketing_email_consent: consent.marketingEmail,

@@ -3,7 +3,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { onClickOutside } from '@vueuse/core'
 import type { AuthError } from '@supabase/supabase-js'
-import { authAPI, DEFAULT_PHONE_COUNTRY, getPhoneCountryOptions, validatePhoneNumber } from '@/lib/auth'
+import { type AdAttribution, authAPI, DEFAULT_PHONE_COUNTRY, getPhoneCountryOptions, validatePhoneNumber } from '@/lib/auth'
 import { MARKETING_EMAIL_WORDING_TEXT } from '@/lib/consent'
 import { storedReferralCode } from '@/lib/referrals'
 import type { CountryCode } from 'libphonenumber-js'
@@ -159,6 +159,7 @@ const handleCreateAccount = async () => {
     let utmCampaign: string | undefined
     let utmMedium: string | undefined
     let trialInviteCode: string | undefined
+    let adAttribution: AdAttribution = {}
     try {
       landingPath = sessionStorage.getItem('landing_path') ?? undefined
       utmSource = sessionStorage.getItem('utm_source') ?? undefined
@@ -166,6 +167,11 @@ const handleCreateAccount = async () => {
       utmCampaign = sessionStorage.getItem('utm_campaign') ?? undefined
       utmMedium = sessionStorage.getItem('utm_medium') ?? undefined
       trialInviteCode = sessionStorage.getItem('trial_invite_code') ?? undefined
+      adAttribution = {
+        utmContent: sessionStorage.getItem('utm_content') ?? undefined,
+        tjClickId: sessionStorage.getItem('tj_click_id') ?? undefined,
+        lp: sessionStorage.getItem('lp') ?? undefined,
+      }
     } catch {
       landingPath = undefined
       utmSource = undefined
@@ -189,6 +195,7 @@ const handleCreateAccount = async () => {
       trialInviteCode,
       { marketingEmail: marketingConsent.value, sms: smsConsent.value },
       storedReferralCode(),
+      adAttribution,
     )
     if (signUpError) {
       const authErr = signUpError as AuthError & {

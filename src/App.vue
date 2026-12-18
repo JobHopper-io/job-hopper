@@ -141,13 +141,13 @@ onMounted(async () => {
       // SPA (e.g. an ad link), mirroring landing_path's capture on static SEO pages
       // (scripts/generate-seo-pages.mjs). Read once per app load; never overwritten.
       try {
+        // utm_content / tj_click_id / lp come from the TrafficJunky landing pages' CTA
+        // (landing/assets/lp.js); the signup trigger stores them on the profile.
         const params = new URLSearchParams(window.location.search)
-        const utmSource = params.get('utm_source')
-        const utmCampaign = params.get('utm_campaign')
-        const utmMedium = params.get('utm_medium')
-        if (utmSource) sessionStorage.setItem('utm_source', utmSource)
-        if (utmCampaign) sessionStorage.setItem('utm_campaign', utmCampaign)
-        if (utmMedium) sessionStorage.setItem('utm_medium', utmMedium)
+        for (const key of ['utm_source', 'utm_campaign', 'utm_medium', 'utm_content', 'tj_click_id', 'lp']) {
+          const value = params.get(key)
+          if (value) sessionStorage.setItem(key, value)
+        }
       } catch {
         // sessionStorage unavailable (privacy mode, etc.) - attribution is best-effort.
       }
