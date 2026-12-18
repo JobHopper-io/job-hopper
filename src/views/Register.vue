@@ -14,6 +14,15 @@ import PasswordField from '@/components/auth/PasswordField.vue'
 
 const router = useRouter()
 
+// Card trials are the default path; a trial invite gets a granted trial instead, so no banner.
+const hasTrialInvite = (() => {
+  try {
+    return !!sessionStorage.getItem('trial_invite_code')
+  } catch {
+    return false
+  }
+})()
+
 const phoneCountryOptions = getPhoneCountryOptions()
 const email = ref('')
 const phone = ref('')
@@ -292,6 +301,10 @@ const handleCreateAccount = async () => {
       <div>
         <h2 class="text-2xl font-heading font-bold text-brand-charcoal">Create your account</h2>
         <p class="mt-1 text-sm text-neutral-body">Start finding visa-friendly roles today</p>
+        <p v-if="!hasTrialInvite" class="mt-3 rounded-[12px] bg-brand-primary/10 px-3 py-2 text-sm text-brand-charcoal">
+          <span class="font-semibold">7-day free trial</span> on Core or Premium. You pick your plan after signing up,
+          and you can cancel anytime before the trial ends.
+        </p>
       </div>
 
       <!-- Contact -->
